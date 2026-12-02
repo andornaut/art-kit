@@ -7,7 +7,7 @@ and download its tarball, `SOURCE_COMMIT` and `SHA256SUMS` into a scratch direct
 there, replacing the example version with the one you downloaded.
 
 ```sh
-version=0.34.0
+version=0.35.0
 sha256sum -c SHA256SUMS &&
   npm install "./art-kit-$version.tgz" pngjs@7.0.0 @jsquash/webp@1.5.0 &&
   node --input-type=module -e 'import { Grid } from "@andornaut/art-kit/build/grid"; console.log(typeof Grid)'
@@ -18,15 +18,15 @@ and commit its lockfile. Install the [optional peers](../reference/package.md#ru
 
 ## Released dependency
 
-### Upgrading to 0.34
+### Upgrading to 0.35
 
-- Validation errors read `<subject> must <constraint>` across every subpath. Error types, check
-  order and `buildCommand` exit statuses are unchanged; update any test or caller that matches
-  message text.
-- `build/glyphAtlas` exports `GlyphAtlas`, the return type of `buildBitmapFontFromGlyphs`, and
-  `build/rgbaImage` exports the `Point` and `Rect` types used in public options.
-- Sprite sheets render through the shared raster frame code with identical PNG, RGBA and JSON
-  output. Import paths are unchanged after the internal source reorganization.
+- Drawing operations validate boxed bounds and stroke widths before writing pixels. Nonfinite
+  values now throw `RangeError`; finite inputs keep their existing output.
+- Font coverage honours declared table bounds, so malformed fonts that read past a table are
+  rejected. Raster operations snapshot overlapping source views.
+- Build module discovery checks file types and follows symlinks to files.
+- Indexed PNG encoding allocates less; encoded bytes and decoded pixels are unchanged.
+- Import paths and exported names are unchanged.
 
 Use the [release asset URL and checksum](../reference/package.md#release-asset) to pin the version
 and its exact peers in the consumer project.
