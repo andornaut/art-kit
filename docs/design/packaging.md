@@ -44,3 +44,4 @@ Reference: [Boundaries](../reference/api-reference.md#boundaries), [Runtime and 
 | ak-0065 | Organize Art-kit documentation for navigation               | [ak-0065.md](../work/ak-0065.md) |
 | ak-0066 | Group Art-kit documentation by purpose                      | [ak-0066.md](../work/ak-0066.md) |
 | ak-0067 | Release Art-kit 0.35.0                                      | [ak-0067.md](../work/ak-0067.md) |
+| ak-0068 | Pin skia-canvas 4.0.1 and release Art-kit 0.35.1           | [ak-0068.md](../work/ak-0068.md) |
