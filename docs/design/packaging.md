@@ -43,3 +43,4 @@ Reference: [Boundaries](../reference/api-reference.md#boundaries), [Runtime and 
 | ak-0064 | Group cohesive Art-kit internals                            | [ak-0064.md](../work/ak-0064.md) |
 | ak-0065 | Organize Art-kit documentation for navigation               | [ak-0065.md](../work/ak-0065.md) |
 | ak-0066 | Group Art-kit documentation by purpose                      | [ak-0066.md](../work/ak-0066.md) |
+| ak-0067 | Release Art-kit 0.35.0                                      | [ak-0067.md](../work/ak-0067.md) |
