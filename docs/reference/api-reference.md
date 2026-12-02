@@ -128,7 +128,7 @@ Font files, samples, colours, line spacing, fallback selection and PNG encoder s
 
 ## Fonts
 
-`fonts` renders through CPU Skia and needs the optional exact peer `skia-canvas@4.0.0`, so it belongs in Node build scripts, not browser bundles. `rasteriseGlyphs` produces the glyphs and metrics that `glyphAtlas` packs; callers apply glyph policy in between.
+`fonts` renders through CPU Skia and needs the optional exact peer `skia-canvas@4.0.1`, so it belongs in Node build scripts, not browser bundles. `rasteriseGlyphs` produces the glyphs and metrics that `glyphAtlas` packs; callers apply glyph policy in between.
 
 | Export                                                                           | Contract                                                                                                                                                                                                                                                   |
 | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

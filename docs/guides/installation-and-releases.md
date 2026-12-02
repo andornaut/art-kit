@@ -7,7 +7,7 @@ and download its tarball, `SOURCE_COMMIT` and `SHA256SUMS` into a scratch direct
 there, replacing the example version with the one you downloaded.
 
 ```sh
-version=0.35.0
+version=0.35.1
 sha256sum -c SHA256SUMS &&
   npm install "./art-kit-$version.tgz" pngjs@7.0.0 @jsquash/webp@1.5.0 &&
   node --input-type=module -e 'import { Grid } from "@andornaut/art-kit/build/grid"; console.log(typeof Grid)'
@@ -20,6 +20,8 @@ and commit its lockfile. Install the [optional peers](../reference/package.md#ru
 
 ### Upgrading to 0.35
 
+- 0.35.1 raises the exact optional peer `skia-canvas` from 4.0.0 to 4.0.1. Pin 4.0.1 alongside
+  it; font output is unchanged under the existing fixtures.
 - Drawing operations validate boxed bounds and stroke widths before writing pixels. Nonfinite
   values now throw `RangeError`; finite inputs keep their existing output.
 - Font coverage honours declared table bounds, so malformed fonts that read past a table are

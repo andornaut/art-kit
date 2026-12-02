@@ -1,7 +1,7 @@
 # Fonts
 
 `fonts` is the only Skia module: `rasteriseGlyphs` draws each glyph alone through CPU Skia (optional
-exact peer `skia-canvas@4.0.0`), rejects characters the font's cmap does not map and returns the
+exact peer `skia-canvas@4.0.1`), rejects characters the font's cmap does not map and returns the
 glyphs and metrics that `glyphAtlas` packs into a BMFont atlas and XML in the padded or packed
 layout. `bitmapFont` reads that XML, measures text and composes tinted glyphs without Skia or I/O.
 `woff2` encodes complete static or variable TrueType fonts through `wawoff2@2.0.1`, and
