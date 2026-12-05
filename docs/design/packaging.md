@@ -46,3 +46,4 @@ Reference: [Boundaries](../reference/api-reference.md#boundaries), [Runtime and 
 | ak-0067 | Release Art-kit 0.35.0                                      | [ak-0067.md](../work/ak-0067.md) |
 | ak-0068 | Pin skia-canvas 4.0.1 and release Art-kit 0.35.1            | [ak-0068.md](../work/ak-0068.md) |
 | ak-0069 | Audit the Art-kit documentation                             | [ak-0069.md](../work/ak-0069.md) |
+| ak-0070 | Prune redundant Art-kit tests                               | [ak-0070.md](../work/ak-0070.md) |
