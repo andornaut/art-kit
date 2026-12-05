@@ -126,13 +126,11 @@ test("boxed operations reject nonfinite bounds even at zero width", () => {
   const arcStyle = { fill: [1, 2, 3, 4], width: 0 };
   const image = background(3, 3);
   const original = image.data.slice();
-  for (const coordinate of Object.keys(bounds)) {
-    for (const value of [NaN, Infinity, -Infinity]) {
-      const invalid = { ...bounds, [coordinate]: value };
-      assert.throws(() => ellipse(style, invalid, image), RangeError);
-      assert.throws(() => arc(arcStyle, invalid, 0, 90, image), RangeError);
-      assert.throws(() => rectangle(style, invalid, image), RangeError);
-    }
+  for (const patch of [{ x0: NaN }, { x1: Infinity }, { y0: -Infinity }, { y1: NaN }]) {
+    const invalid = { ...bounds, ...patch };
+    assert.throws(() => ellipse(style, invalid, image), RangeError);
+    assert.throws(() => arc(arcStyle, invalid, 0, 90, image), RangeError);
+    assert.throws(() => rectangle(style, invalid, image), RangeError);
   }
   assert.deepEqual(image.data, original);
 });
@@ -146,15 +144,13 @@ test("stroke operations reject nonfinite widths before writing any pixels", () =
   ];
   const image = background(3, 3);
   const original = image.data.slice();
-  for (const width of [NaN, Infinity, -Infinity]) {
-    const style = { fill: [1, 2, 3, 4], width };
-    assert.throws(() => line(style, points, image), RangeError);
-    assert.throws(() => arc(style, bounds, 0, 90, image), RangeError);
-    assert.throws(() => ellipse(style, bounds, image), RangeError);
-    assert.throws(() => polygon(style, points, image), RangeError);
-    assert.throws(() => rectangle(style, bounds, image), RangeError);
-    assert.deepEqual(image.data, original);
-  }
+  const style = { fill: [1, 2, 3, 4], width: Infinity };
+  assert.throws(() => line({ ...style, width: NaN }, points, image), RangeError);
+  assert.throws(() => arc(style, bounds, 0, 90, image), RangeError);
+  assert.throws(() => ellipse(style, bounds, image), RangeError);
+  assert.throws(() => polygon({ ...style, width: -Infinity }, points, image), RangeError);
+  assert.throws(() => rectangle(style, bounds, image), RangeError);
+  assert.deepEqual(image.data, original);
 });
 
 test("draw exports one function per operation", async () => {

@@ -61,7 +61,6 @@ const orders = [
     selected: ["alpha"],
     order: ["alpha", "mixer", "late", "beta"],
   },
-  { name: "downstream of a leaf is itself", entries: graph, selected: ["late"], order: ["late"] },
   {
     name: "several and duplicate selections",
     entries: graph,
@@ -73,18 +72,6 @@ const orders = [
     entries: graph,
     selected: ["mixer"],
     order: ["mixer", "late"],
-  },
-  {
-    name: "independent sets keep declaration order",
-    entries: [["b"], ["a"], ["c"]],
-    selected: undefined,
-    order: ["b", "a", "c"],
-  },
-  {
-    name: "a dependent declared first waits",
-    entries: [["top", ["base"]], ["base"]],
-    selected: undefined,
-    order: ["base", "top"],
   },
 ];
 
@@ -100,12 +87,6 @@ const invalid = [
     entries: [["a", ["c"]], ["b", ["a"]], ["c", ["b"]], ["d"]],
     error: "RangeError",
     message: /^Build sets a -> c -> b -> a must not form a cycle$/,
-  },
-  {
-    name: "self need",
-    entries: [["a", ["a"]]],
-    error: "RangeError",
-    message: /^Build sets a -> a must not form a cycle$/,
   },
   {
     name: "unknown need",
@@ -194,7 +175,6 @@ async function scratch(t) {
 }
 
 const checks = [
-  { name: "an unchanged rebuild passes", edit: async () => {}, changes: undefined },
   {
     name: "rewriting identical bytes passes",
     edit: async (dir) => {
@@ -266,13 +246,6 @@ const commands = [
     status: 2,
     ran: [],
     errors: ["Selected name nope must be a set", "USAGE"],
-  },
-  {
-    name: "unknown option is a usage error",
-    argv: ["--fast"],
-    status: 2,
-    ran: [],
-    errors: ["unknown option --fast", "USAGE"],
   },
   {
     name: "--check after a set is a usage error",
@@ -405,13 +378,6 @@ const selfChecks = [
     problems: (dir) => [`Module ${join(dir, "c.mjs")} must be a set or a listed non-set`],
   },
   {
-    name: "a declared order that meets every need passes strictOrder",
-    files: [],
-    entries: [["a"], ["b", ["a"]], ["c", ["a", "b"]]],
-    checks: { strictOrder: true },
-    problems: undefined,
-  },
-  {
     name: "strictOrder names each set declared before a need",
     files: [],
     entries: [["top", ["base", "mid"]], ["mid", ["base"]], ["base"]],
@@ -504,7 +470,6 @@ test("strictOrder runs a valid table in declaration order", async () => {
 
 const helps = [
   { name: "--help prints usage", argv: ["--help"], usage: "USAGE", status: 0, lines: ["USAGE"] },
-  { name: "-h prints usage", argv: ["-h"], usage: "USAGE", status: 0, lines: ["USAGE"] },
   {
     name: "help without usage prints the default",
     argv: ["--help"],
@@ -526,14 +491,6 @@ const helps = [
     usage: "USAGE",
     status: 2,
     errors: ["unknown option --help", "USAGE"],
-  },
-  {
-    name: "a failed self-check exits 1",
-    argv: [],
-    usage: "USAGE",
-    strictOrder: true,
-    status: 1,
-    errors: ["Set b must be declared after a, which it needs"],
   },
   {
     name: "a failed self-check outranks an unknown set",

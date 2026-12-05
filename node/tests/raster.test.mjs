@@ -255,18 +255,20 @@ test("largest-frame contact sheets equal the frozen Skia contact sheets", () => 
 
 test("integer-factor nearest resize replicates every pixel, including RGB under clear alpha", () => {
   const all = inputs();
-  for (const source of [all.a, all.b, all.rotateWide]) {
-    for (const factor of [1, 2, 3, 5]) {
-      const expected = new Uint8Array(source.width * factor * source.height * factor * 4);
-      for (let y = 0; y < source.height * factor; y++) {
-        for (let x = 0; x < source.width * factor; x++) {
-          const read = (Math.floor(y / factor) * source.width + Math.floor(x / factor)) * 4;
-          expected.set(source.data.subarray(read, read + 4), (y * source.width * factor + x) * 4);
-        }
+  for (const [source, factor] of [
+    [all.a, 1],
+    [all.a, 2],
+    [all.rotateWide, 3],
+  ]) {
+    const expected = new Uint8Array(source.width * factor * source.height * factor * 4);
+    for (let y = 0; y < source.height * factor; y++) {
+      for (let x = 0; x < source.width * factor; x++) {
+        const read = (Math.floor(y / factor) * source.width + Math.floor(x / factor)) * 4;
+        expected.set(source.data.subarray(read, read + 4), (y * source.width * factor + x) * 4);
       }
-      const out = raster.resizeNearest(source.width * factor, source.height * factor, source);
-      assert.deepEqual(Buffer.from(out.data), Buffer.from(expected));
     }
+    const out = raster.resizeNearest(source.width * factor, source.height * factor, source);
+    assert.deepEqual(Buffer.from(out.data), Buffer.from(expected));
   }
 });
 

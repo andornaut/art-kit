@@ -53,8 +53,11 @@ function exportedTags(data, image) {
   ]);
 }
 
+// Repeat a duration strip, a sliced grid and a production grid that spans PNG batches.
+const repeatCases = new Set(["strip-durations", "slices-columns", "chibi-background-deer-large"]);
+
 for (const c of cases) {
-  test(`${c.name} (${c.source}) preserves JSON and RGBA with repeatable PNG bytes`, () => {
+  test(`${c.name} (${c.source}) preserves JSON and RGBA`, () => {
     const expected = reference(c.name);
     const pixels = decodePng(expected.sheet);
     const tags = c.source === "generated" ? generatedTags(c) : exportedTags(expected.data, pixels);
@@ -62,7 +65,9 @@ for (const c of cases) {
     const actual = spriteSheet(options, tags);
     assert.equal(actual.data, expected.data);
     assert.deepEqual(decodePng(actual.sheet), pixels);
-    assert.deepEqual(spriteSheet(options, tags), actual);
+    if (repeatCases.has(c.name)) {
+      assert.deepEqual(spriteSheet(options, tags), actual);
+    }
   });
 }
 

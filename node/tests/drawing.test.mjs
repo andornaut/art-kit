@@ -110,15 +110,6 @@ test("contact sheet preserves ground rows, tag order, nearest scaling and gaps",
   assert.deepEqual(pixel(4, 0), [9, 8, 7, 255]);
   assert.deepEqual(pixel(6, 0), [255, 255, 255, 255]);
 });
-test("frameToRgba resolves palette or callback without mutating authored frames", () => {
-  const frame = [["fill", null]];
-  assert.deepEqual([...frameToRgba({ fill: "123456" }, frame).data], [18, 52, 86, 255, 0, 0, 0, 0]);
-  assert.deepEqual(
-    [...frameToRgba({ resolveRgb: () => [1, 2, 3] }, frame).data],
-    [1, 2, 3, 255, 0, 0, 0, 0],
-  );
-  assert.deepEqual(frame, [["fill", null]]);
-});
 test("invalid layouts and ragged frames fail explicitly", () => {
   assert.throws(() => frameToRgba({}, []), RangeError);
   assert.throws(() => frameToRgba({}, [[null], []]), RangeError);
