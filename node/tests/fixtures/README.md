@@ -31,7 +31,7 @@ These fixtures are frozen reference outputs. Their generators are not in this tr
 
 ## Fonts
 
-Unmodified Liberation Sans Regular and Bold from Debian fonts-liberation 1:2.1.5-3 (upstream 2.1.5). Source: [Liberation Fonts 2.1.5](https://github.com/liberationfonts/liberation-fonts/releases/tag/2.1.5).
+Liberation Sans Regular and Bold match the files in [Ubuntu 24.04 LTS's `fonts-liberation` package, version `1:2.1.5-3`](https://packages.ubuntu.com/noble/fonts-liberation). The upstream release is [Liberation Fonts 2.1.5](https://github.com/liberationfonts/liberation-fonts/releases/tag/2.1.5).
 
 These test-only fonts retain the SIL Open Font License 1.1 in LICENSE.txt. They are not helper-code MIT assets. Release payloads include compiled Node dist only, excluding this directory.
 

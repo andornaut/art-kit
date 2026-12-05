@@ -2,7 +2,7 @@
 
 ## Runtime and peers
 
-Node 24.22.2 or newer with the exact peers `pngjs@7.0.0` and `@jsquash/webp@1.5.0`, plus the optional `skia-canvas@4.0.1` for `fonts`, `wawoff2@2.0.1` for `woff2` and `harfbuzzjs@1.6.4` for `subsetWoff2`. Source fonts and their licences stay in the client repositories.
+Node 24.22.2 or newer with the exact peers `pngjs@7.0.0` and `@jsquash/webp@1.5.0`. The optional peers are `skia-canvas@4.0.1` for `fonts` and `wawoff2@2.0.1` for both WOFF2 functions. `subsetWoff2` also needs `harfbuzzjs@1.6.4`. Source fonts and their licences stay in the client repositories.
 
 ## Version and licence
 
