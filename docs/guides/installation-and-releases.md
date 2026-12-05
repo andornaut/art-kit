@@ -34,3 +34,17 @@ Use the [release asset URL and checksum](../reference/package.md#release-asset) 
 and its exact peers in the consumer project.
 
 Tag `v<version>` only after every required CI workflow has passed on the exact release commit on `main`. Use that commit's CI-built tarball, `SHA256SUMS` and `SOURCE_COMMIT` to run the [checksum and fresh-install commands](#try-a-released-build) before publishing the three files as release assets.
+
+## Qualification handoff
+
+For shared-workspace qualification, create the attempt under
+`var/transactions/art-kit/<work-id>/<attempt>/` in the coordinator checkout. Use the exact original
+message or operation ID when there is no work file. Record the ID, owner, attempt location, intended
+consumer and expiry boundary in the existing work or operation record before creating the payload.
+
+The handoff records the source revision, public artifact URL, checksum, peer pins and verification
+result. Consumers install from the immutable release pin. After the transaction closes and the last
+consumer finishes, close the payload link and remove the attempt, including copied archives,
+temporary installs and full logs. Keep the compact outcome and its evidence links. If an exact
+payload still serves an open consumer or evidence obligation, record its owner, purpose and removal
+boundary.
