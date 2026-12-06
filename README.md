@@ -1,5 +1,8 @@
 # art-kit
 
+[![Test](https://github.com/andornaut/art-kit/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/andornaut/art-kit/actions/workflows/test.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 Shared TypeScript tools for scripted pixel art, image and font processing, sprite sheets, atlases,
 and asset builds. Art-kit ships as the ESM package `@andornaut/art-kit` through GitHub Releases.
 Source lives in `node/src` under `raster`, `codecs`, `atlas`, `fonts` and `build`.
