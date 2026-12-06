@@ -53,3 +53,4 @@ Reference: [Boundaries](../reference/api-reference.md#boundaries), [Runtime and 
 | ak-0075 | Update Node tooling pins to 24.23.0                         | [ak-0075.md](../work/ak-0075.md) |
 | ak-0076 | Update Markdown lint tooling to CLI 0.24.2                  | [ak-0076.md](../work/ak-0076.md) |
 | ak-0077 | Add verified workflow and licence badges                    | [ak-0077.md](../work/ak-0077.md) |
+| ak-0078 | Add the public release badge                                | [ak-0078.md](../work/ak-0078.md) |
