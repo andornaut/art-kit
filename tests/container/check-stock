@@ -3,6 +3,11 @@ set -euo pipefail
 checkout=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
 action=${1:-check}
 case "${action}" in check|lint|test|build) ;; *) printf 'Unknown check: %s\n' "${action}" >&2; exit 2 ;; esac
+export CHECK_CPUS=${CHECK_CPUS:-4}
+if [[ ! ${CHECK_CPUS} =~ ^([0-3](\.[0-9]+)?|4(\.0+)?)$ || ${CHECK_CPUS} =~ ^0(\.0+)?$ ]]; then
+    printf 'CHECK_CPUS must be greater than zero and at most four\n' >&2
+    exit 2
+fi
 
 refuse_tracked_dist() {
     local tracked_dist
