@@ -50,3 +50,4 @@ Reference: [Boundaries](../reference/api-reference.md#boundaries), [Runtime and 
 | ak-0072 | Close disposable package qualification handoffs             | [ak-0072.md](../work/ak-0072.md) |
 | ak-0073 | Allow a capped CPU override for stock checks                | [ak-0073.md](../work/ak-0073.md) |
 | ak-0074 | Align the Markdown lint override with its installed version | [ak-0074.md](../work/ak-0074.md) |
+| ak-0075 | Update Node tooling pins to 24.23.0                         | [ak-0075.md](../work/ak-0075.md) |
