@@ -7,7 +7,7 @@
 - `node ACTION` installs the dependencies and runs the Node phases through `check-node.mts` in one container.
 - `markdown` installs this directory's locked Markdown tools and lints.
 
-The lockfile installs `markdownlint-cli2@0.24.1` with patched versions of
+The lockfile installs `markdownlint-cli2@0.24.2` with patched versions of
 [re2js](https://github.com/advisories/GHSA-gg6h-894w-4m9c) (`2.9.1`) and
 [KaTeX](https://github.com/advisories/GHSA-238p-pmpm-9mq7) (`0.19.1`).
-The manifest's override is scoped to `markdownlint-cli2@0.24.1`.
+The manifest's override is scoped to `markdownlint-cli2@0.24.2`.
