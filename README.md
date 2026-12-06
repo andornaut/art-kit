@@ -1,6 +1,7 @@
 # art-kit
 
 [![Test](https://github.com/andornaut/art-kit/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/andornaut/art-kit/actions/workflows/test.yml)
+[![Latest release](https://img.shields.io/github/v/release/andornaut/art-kit)](https://github.com/andornaut/art-kit/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 Shared TypeScript tools for scripted pixel art, image and font processing, sprite sheets, atlases,
