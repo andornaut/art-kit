@@ -48,3 +48,4 @@ Reference: [Boundaries](../reference/api-reference.md#boundaries), [Runtime and 
 | ak-0069 | Audit the Art-kit documentation                             | [ak-0069.md](../work/ak-0069.md) |
 | ak-0070 | Prune redundant Art-kit tests                               | [ak-0070.md](../work/ak-0070.md) |
 | ak-0072 | Close disposable package qualification handoffs             | [ak-0072.md](../work/ak-0072.md) |
+| ak-0073 | Allow a capped CPU override for stock checks                | [ak-0073.md](../work/ak-0073.md) |
