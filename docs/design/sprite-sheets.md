@@ -29,3 +29,4 @@ Reference: [Encoders and atlases](../reference/api-reference.md#encoders-and-atl
 | ak-0048 | Use the shared encoder for sprite-sheet PNGs                  | [ak-0048.md](../work/ak-0048.md) |
 | ak-0059 | Reduce sprite-sheet frame allocations                         | [ak-0059.md](../work/ak-0059.md) |
 | ak-0062 | Improve a measured Art-kit build bottleneck                   | [ak-0062.md](../work/ak-0062.md) |
+| ak-0080 | Preserve the bounded RGBA extrusion regression                | [ak-0080.md](../work/ak-0080.md) |
