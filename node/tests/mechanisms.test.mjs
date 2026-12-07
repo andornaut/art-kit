@@ -104,6 +104,38 @@ test("extrusion reads original bounds and retains RGB under zero alpha", () => {
   assert.deepEqual(clamped.data, Uint8Array.from(Array(9).fill([1, 2, 3, 0]).flat()));
 });
 
+test("extrusion clamps past offset bounds and leaves the destination margin clear", () => {
+  const pixel = (red) => [red, 0, 0, 255];
+  const source = {
+    width: 4,
+    height: 4,
+    data: Uint8Array.from(Array.from({ length: 16 }, (_, index) => pixel(index + 1)).flat()),
+  };
+  const target = blankImage(6, 6);
+  blitExtruded(
+    {
+      from: { x: 1, y: 1, width: 2, height: 2 },
+      bounds: { x: 1, y: 1, width: 3, height: 3 },
+      at: { x: 2, y: 2 },
+      extrude: 1,
+    },
+    source,
+    target,
+  );
+  const expected = [
+    [0, 0, 0, 0, 0, 0],
+    [0, 6, 6, 7, 8, 0],
+    [0, 6, 6, 7, 8, 0],
+    [0, 10, 10, 11, 12, 0],
+    [0, 14, 14, 15, 16, 0],
+    [0, 0, 0, 0, 0, 0],
+  ];
+  assert.deepEqual(
+    target.data,
+    Uint8Array.from(expected.flat().flatMap((red) => (red === 0 ? [0, 0, 0, 0] : pixel(red)))),
+  );
+});
+
 test("page build shares decoding, bypasses supplied images and preserves metadata order", async () => {
   const image = { width: 1, height: 1, data: Uint8Array.from([1, 2, 3, 0]) };
   const reads = [];
