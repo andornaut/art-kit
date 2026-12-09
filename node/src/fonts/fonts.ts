@@ -53,7 +53,8 @@ function codePoint(char: string): number {
 /**
  * The Unicode code points the TrueType or OpenType font file at path maps to a glyph other than
  * .notdef, read from its format 12 Unicode cmap subtable, else its format 4 one. Throws RangeError
- * for font collections, WOFF, other formats and malformed tables.
+ * for font collections, WOFF, other formats and malformed tables. build/fontCoverage reads bytes
+ * through the same reader without Skia.
  */
 export function fontCoverage(path: string): ReadonlySet<number> {
   return coverageOf(path, readFileSync(path));

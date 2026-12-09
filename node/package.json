@@ -59,6 +59,10 @@
       "types": "./dist/fonts/fonts.d.ts",
       "import": "./dist/fonts/fonts.js"
     },
+    "./build/fontCoverage": {
+      "types": "./dist/fonts/fontCoverage.d.ts",
+      "import": "./dist/fonts/fontCoverage.js"
+    },
     "./build/bitmapFont": {
       "types": "./dist/fonts/bitmapFont.d.ts",
       "import": "./dist/fonts/bitmapFont.js"

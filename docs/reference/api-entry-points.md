@@ -43,7 +43,9 @@ is preserved, including `build/build`.
 | `./build`        | `./build/build`       | Node dependencies           |
 
 `./build/compareRgba` is already canonical and has no flat alias. It is a portable
-development diagnostic, not a test-only or game runtime API.
+development diagnostic, not a test-only or game runtime API. `./build/fontCoverage`, added after
+v0.28, also has no flat alias. It has a portable import graph and reads font coverage from bytes
+without loading Skia.
 
 The ten portable import graphs in the migration map have no Node or external codec value imports. In
 particular, `atlasBuild` takes read/decode/encode callbacks; `bitmapFont` imports

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 
+import { fontCoverageOf } from "@andornaut/art-kit/build/fontCoverage";
 import { fontCoverage, rasteriseGlyphs } from "@andornaut/art-kit/build/fonts";
 import { buildBitmapFontFromGlyphs } from "@andornaut/art-kit/build/glyphAtlas";
 import { decodePng } from "@andornaut/art-kit/build/png";
@@ -263,6 +264,10 @@ for (const [name, bytes, expected] of [
       [...fontCoverage(write(bytes))].sort((a, b) => a - b),
       expected,
     );
+    assert.deepEqual(
+      [...fontCoverageOf(bytes)].sort((a, b) => a - b),
+      expected,
+    );
   });
 }
 
@@ -273,6 +278,7 @@ const groupedSubtable = unicode12([[0x41, 0x42, 1]]);
 for (const [name, bytes, reason] of [
   ["a font collection", Buffer.from("ttcf", "latin1"), "must not be a font collection (ttcf)"],
   ["a WOFF file", Buffer.from("wOFF\0\x01\0\0", "latin1"), "must be a TrueType or OpenType sfnt"],
+  ["a WOFF2 file", Buffer.from("wOF2\0\x01\0\0", "latin1"), "must be a TrueType or OpenType sfnt"],
   ["an empty file", Buffer.alloc(0), "fields must end within the file"],
   ["a truncated font", liberation.subarray(0, 64), "table directory must end within the file"],
   [
@@ -344,6 +350,7 @@ for (const [name, bytes, reason] of [
   test(`font coverage rejects ${name}`, () => {
     const path = write(bytes);
     assert.throws(() => fontCoverage(path), { name: "RangeError", message: `${path} ${reason}` });
+    assert.throws(() => fontCoverageOf(bytes), { name: "RangeError", message: `Font ${reason}` });
     assert.throws(() => rasteriseGlyphs({ ...options(), path }), RangeError);
   });
 }
@@ -351,6 +358,7 @@ for (const [name, bytes, reason] of [
 for (const weight of ["Regular", "Bold"]) {
   test(`font coverage of the Liberation Sans ${weight} fixture`, () => {
     const coverage = fontCoverage(font(weight));
+    assert.deepEqual(fontCoverageOf(readFileSync(font(weight))), coverage);
     for (const char of [...CHARS, "é", "€", "–"]) {
       assert.ok(coverage.has(char.codePointAt(0)), char);
     }
@@ -359,6 +367,13 @@ for (const weight of ["Regular", "Bold"]) {
     }
   });
 }
+
+test("font coverage from bytes matches the file reader for the variable Tiny5 fixture", () => {
+  const path = `${fixtures}/tiny5/Tiny5.ttf`;
+  const coverage = fontCoverage(path);
+  assert.ok(coverage.size > 0);
+  assert.deepEqual(fontCoverageOf(readFileSync(path)), coverage);
+});
 
 // The two games' pipelines over rasteriseGlyphs reproduce their frozen buildBitmapFont outputs.
 function chibiStyle(key, size, weight) {
