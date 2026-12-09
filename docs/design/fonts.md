@@ -25,3 +25,4 @@ Reference: [Fonts](../reference/api-reference.md#fonts), [Bitmap text](../refere
 | ak-0037 | Subset fonts to their strings with subsetWoff2             | [ak-0037.md](../work/ak-0037.md) |
 | ak-0039 | Rename subset fonts with subsetWoff2 names                 | [ak-0039.md](../work/ak-0039.md) |
 | ak-0071 | Separate bitmap font reading from text rendering           | [ak-0071.md](../work/ak-0071.md) |
+| ak-0082 | Export font cmap coverage from bytes without loading Skia  | [ak-0082.md](../work/ak-0082.md) |
