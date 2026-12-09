@@ -23,6 +23,7 @@ export {
   type Tag,
 } from "./frames.js";
 export {
+  clone,
   composite,
   crop,
   fill,

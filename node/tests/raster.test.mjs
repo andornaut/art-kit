@@ -353,6 +353,7 @@ test("fill, paste and composite mutate in place; other operations return new ima
   assert.deepEqual([...target.data], [7, 8, 9, 200]);
   assert.deepEqual(Object.keys(raster).sort(), [
     "channel",
+    "clone",
     "composeContactSheet",
     "composeSheet",
     "composite",
@@ -402,4 +403,13 @@ test("invalid geometry and plane sizes throw RangeError", () => {
     assert.throws(call, RangeError);
   }
   raster.fill({ rect: { x: 0, y: 0, width: 2, height: 2 }, mask: plane }, [0, 0, 0, 0], image);
+});
+
+test("clone copies dimensions and bytes into a new buffer", () => {
+  const source = { data: new Uint8Array([1, 2, 3, 4, 5, 6, 7, 0]), height: 1, width: 2 };
+  const copy = raster.clone(source);
+  assert.deepEqual(copy, source);
+  assert.notEqual(copy.data, source.data);
+  copy.data[0] = 9;
+  assert.equal(source.data[0], 1);
 });
