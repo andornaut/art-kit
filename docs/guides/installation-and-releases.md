@@ -7,7 +7,7 @@ and download its tarball, `SOURCE_COMMIT` and `SHA256SUMS` into a scratch direct
 there, replacing the example version with the one you downloaded.
 
 ```sh
-version=0.35.1
+version=0.36.0
 sha256sum -c SHA256SUMS &&
   npm install "./art-kit-$version.tgz" pngjs@7.0.0 @jsquash/webp@1.5.0 &&
   node --input-type=module -e 'import { Grid } from "@andornaut/art-kit/build/grid"; console.log(typeof Grid)'
@@ -17,6 +17,16 @@ The smoke check prints `function`. In a consumer project, [pin the public releas
 and commit its lockfile. Install the [optional peers](../reference/package.md#runtime-and-peers) only for the APIs you use.
 
 ## Released dependency
+
+### Upgrading to 0.36
+
+- `build/raster` adds `flippedImage`, `rgbaToFrame` (the inverse of `frameToRgba`; partial alpha
+  throws) and `planeToRgba`, and exports the documented `clone`.
+- `build/colour` adds `hex` (the inverse of `rgb`, six lowercase digits without `#`),
+  `srgbToLinear`, `linearToSrgb` and `relativeLuminance`. `contrast` output is unchanged.
+- The new subpath `build/fontCoverage` exports `fontCoverageOf(font)`, the cmap coverage of
+  TrueType or OpenType bytes, without loading Skia.
+- Peers, existing import paths and exported names are unchanged.
 
 ### Upgrading to 0.35
 
