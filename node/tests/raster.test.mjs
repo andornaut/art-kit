@@ -190,6 +190,68 @@ test("frameToRgba resolves palette names, hex colours and callbacks", () => {
   assert.throws(() => raster.frameToRgba(palette, [["a"], []]), RangeError);
 });
 
+test("rgbaToFrame reads a rect as hex cells, the inverse of frameToRgba", () => {
+  const frame = [
+    ["ff8000", null, "102030"],
+    [null, "0000ff", "ff8000"],
+  ];
+  const image = raster.frameToRgba({}, frame);
+  image.data.set([9, 9, 9, 0], 4);
+  const before = image.data.slice();
+  assert.deepEqual(raster.rgbaToFrame({}, image), frame);
+  assert.deepEqual(raster.rgbaToFrame({ rect: { x: 1, y: 1, width: 2, height: 1 } }, image), [
+    ["0000ff", "ff8000"],
+  ]);
+  assert.deepEqual(raster.rgbaToFrame({}, raster.frameToRgba({}, [["FFaa00"]])), [["ffaa00"]]);
+  assert.deepEqual(image.data, before);
+  image.data[11] = 128;
+  assert.throws(() => raster.rgbaToFrame({}, image), {
+    name: "RangeError",
+    message: "Pixel 2,0 has partial alpha 128",
+  });
+  const clear = raster.filledImage([0, 0, 0, 0], 2, 2);
+  for (const rect of [
+    { x: 1, y: 0, width: 2, height: 1 },
+    { x: -1, y: 0, width: 1, height: 1 },
+    { x: 0, y: 0, width: 0, height: 1 },
+    { x: 0.5, y: 0, width: 1, height: 1 },
+  ]) {
+    assert.throws(() => raster.rgbaToFrame({ rect }, clear), RangeError);
+  }
+  assert.throws(() => raster.rgbaToFrame({}, raster.filledImage([0, 0, 0, 0], 0, 0)), RangeError);
+});
+
+test("flippedImage mirrors RGBA exactly and planeToRgba expands a grey plane", () => {
+  const source = { width: 3, height: 2, data: Uint8Array.from({ length: 24 }, (_, i) => i) };
+  const before = source.data.slice();
+  const flipped = raster.flippedImage(source);
+  assert.deepEqual(
+    [...flipped.data],
+    [8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3, 20, 21, 22, 23, 16, 17, 18, 19, 12, 13, 14, 15],
+  );
+  assert.deepEqual(source.data, before);
+  assert.deepEqual(raster.flippedImage(flipped), source);
+  const empty = raster.filledImage([0, 0, 0, 0], 0, 2);
+  assert.deepEqual(raster.flippedImage(empty), empty);
+  const plane = { width: 3, height: 1, data: Uint8Array.of(0, 128, 255) };
+  assert.deepEqual(raster.planeToRgba(plane), {
+    data: Uint8Array.of(0, 0, 0, 255, 128, 128, 128, 255, 255, 255, 255, 255),
+    height: 1,
+    width: 3,
+  });
+  const grey = raster.planeToRgba(raster.grayscale(source));
+  assert.deepEqual(raster.channel(0, grey), raster.grayscale(source));
+  assert.deepEqual(raster.channel(3, grey).data, new Uint8Array(6).fill(255));
+  assert.throws(
+    () => raster.planeToRgba({ width: 2, height: 1, data: new Uint8Array(3) }),
+    RangeError,
+  );
+  assert.throws(
+    () => raster.flippedImage({ width: 2, height: 1, data: new Uint8Array(4) }),
+    RangeError,
+  );
+});
+
 // sha256 of each sheet's RGBA from the Skia frames.renderContactSheet of v0.16.0; see fixtures/README.md.
 const SKIA_CONTACT_SHEETS = {
   "1,0": "8x14 4e6f06fa21e31073c9a6fc5f290dd61a56c2124d51c48fe50940c539a6d8aadf",
@@ -297,13 +359,16 @@ test("fill, paste and composite mutate in place; other operations return new ima
     "crop",
     "fill",
     "filledImage",
+    "flippedImage",
     "frameToRgba",
     "gaussianBlur",
     "grayscale",
     "opaque",
     "paste",
+    "planeToRgba",
     "resizeLanczos3",
     "resizeNearest",
+    "rgbaToFrame",
     "rotateNearest",
   ]);
 });

@@ -1,5 +1,5 @@
-// Resampling: nearest-pixel scaling and rotation with Pillow 13.0.0 parity, and Lanczos-3 with
-// its documented Float32 contract. Every function returns a new image.
+// Resampling: nearest-pixel scaling and rotation with Pillow 13.0.0 parity, exact mirroring, and
+// Lanczos-3 with its documented Float32 contract. Every function returns a new image.
 import { checkImage, checkPositive, checkSize } from "./checks.js";
 import { clone } from "./pixels.js";
 import type { RgbaImage } from "./rgbaImage.js";
@@ -50,6 +50,20 @@ export function resizeNearest(width: number, height: number, source: RgbaImage):
   checkSize(height, "Height");
   checkImage(source);
   return scaleAffine([source.width / width, 0, source.height / height, 0], width, height, source);
+}
+
+/** source mirrored left to right, copying RGBA exactly (including RGB under clear alpha). */
+export function flippedImage(source: RgbaImage): RgbaImage {
+  checkImage(source);
+  const { height: h, width: w } = source;
+  const out = { data: new Uint8Array(source.data.length), height: h, width: w };
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const read = (y * w + x) * 4;
+      out.data.set(source.data.subarray(read, read + 4), (y * w + w - 1 - x) * 4);
+    }
+  }
+  return out;
 }
 
 /** Encoded RGB premultiplied Lanczos-3, clipped normalized support, Float32 passes. */

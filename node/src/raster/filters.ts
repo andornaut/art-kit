@@ -1,5 +1,5 @@
 // Per-pixel filters and channel planes. Every function returns a new image or plane.
-import { checkImage } from "./checks.js";
+import { checkImage, checkPlane } from "./checks.js";
 import { clone } from "./pixels.js";
 import type { RgbaImage } from "./rgbaImage.js";
 import type { Plane } from "./types.js";
@@ -71,6 +71,17 @@ export function grayscale(source: RgbaImage): Plane {
       16;
   }
   return { data, height: source.height, width: source.width };
+}
+
+/** A grey plane, such as grayscale returns, as an opaque image: each byte v is (v, v, v, 255). */
+export function planeToRgba(plane: Plane): RgbaImage {
+  checkPlane(plane);
+  const data = new Uint8Array(plane.data.length * 4);
+  for (let i = 0; i < plane.data.length; i++) {
+    const v = plane.data[i];
+    data.set([v, v, v, 255], i * 4);
+  }
+  return { data, height: plane.height, width: plane.width };
 }
 
 /** Channel index of image: 0 red, 1 green, 2 blue, 3 alpha. */

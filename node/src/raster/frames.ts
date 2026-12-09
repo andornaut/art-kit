@@ -1,11 +1,11 @@
 // Pixel frames rendered to images, and frames or images laid out as sheets.
-import { checkColour, checkImage, checkPositive, checkSize } from "./checks.js";
-import { rgb } from "./colour.js";
+import { checkColour, checkImage, checkPositive, checkRect, checkSize } from "./checks.js";
+import { hex, rgb } from "./colour.js";
 import type { Frame } from "./grid.js";
 import { crop, fill, filledImage, paste } from "./pixels.js";
 import { resizeNearest } from "./resample.js";
 import type { RgbaImage } from "./rgbaImage.js";
-import type { Rgb, Rgba } from "./types.js";
+import type { Rect, Rgb, Rgba } from "./types.js";
 
 /** A palette of names to hex colours (other names are hex colours), or a resolver to RGB. */
 export type ColourContext =
@@ -57,6 +57,42 @@ export function frameToRgba(context: ColourContext, frame: Frame): RgbaImage {
     }),
   );
   return out;
+}
+
+export interface RgbaToFrameOptions {
+  /** The pixels to read, inside the image; defaults to the whole image. */
+  rect?: Rect;
+}
+
+/**
+ * The rect of source as a frame, the inverse of frameToRgba: alpha 0 is null and alpha 255 its RGB
+ * as six lowercase hexadecimal digits. Partial alpha throws RangeError, since a frame cell is clear
+ * or opaque.
+ */
+export function rgbaToFrame({ rect }: RgbaToFrameOptions, source: RgbaImage): Frame {
+  checkImage(source);
+  const r = rect ?? { height: source.height, width: source.width, x: 0, y: 0 };
+  checkRect(r);
+  checkPositive(r.width, "Frame width");
+  checkPositive(r.height, "Frame height");
+  if (r.x < 0 || r.y < 0 || r.x + r.width > source.width || r.y + r.height > source.height) {
+    throw new RangeError("Rect must lie inside the image");
+  }
+  return Array.from({ length: r.height }, (_, dy) =>
+    Array.from({ length: r.width }, (__, dx) => {
+      const x = r.x + dx,
+        y = r.y + dy;
+      const i = (y * source.width + x) * 4;
+      const alpha = source.data[i + 3];
+      if (alpha === 0) {
+        return null;
+      }
+      if (alpha !== 255) {
+        throw new RangeError(`Pixel ${x},${y} has partial alpha ${alpha}`);
+      }
+      return hex([source.data[i], source.data[i + 1], source.data[i + 2]]);
+    }),
+  );
 }
 
 export interface SheetOptions {
