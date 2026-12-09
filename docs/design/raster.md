@@ -27,3 +27,4 @@ Reference: [Pixel frames and images](../reference/api-reference.md#pixel-frames-
 | ak-0043 | Export pixel frames as SVG                                                | [ak-0043.md](../work/ak-0043.md) |
 | ak-0058 | Define how drawing handles nonfinite input                                | [ak-0058.md](../work/ak-0058.md) |
 | ak-0081 | Add mirror, hex, grey-plane and linear-sRGB helpers used by several games | [ak-0081.md](../work/ak-0081.md) |
+| ak-0083 | Export raster.clone                                                       | [ak-0083.md](../work/ak-0083.md) |
