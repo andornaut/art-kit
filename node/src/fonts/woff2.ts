@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 
 import { checkCovered, coverageOf } from "./cmap.js";
 import { type FontNames, nameReplacements, renameFont } from "./fontNames.js";
-import { checkTrueType } from "./sfnt.js";
+import { assembleSfnt, checkTrueType } from "./sfnt.js";
 
 export type { FontNames } from "./fontNames.js";
 
@@ -29,6 +29,28 @@ export async function encodeWoff2(font: Uint8Array): Promise<Uint8Array> {
   });
   encoding = result.catch(() => undefined);
   return result;
+}
+
+/** Assemble authored TrueType 1.0 tables and encode them without modifying the inputs. */
+export async function encodeWoff2FromTables(
+  tables: ReadonlyMap<string, Uint8Array>,
+): Promise<Uint8Array> {
+  if ((tables.get("head")?.byteLength ?? 0) < 54) {
+    throw new RangeError("Font must have a complete head table");
+  }
+  if (tables.size > 4095) {
+    throw new RangeError("Font has too many tables for a TrueType directory");
+  }
+  for (const [tag, bytes] of tables) {
+    if (
+      typeof tag !== "string" ||
+      !/^[\x20-\x7e]{4}$/.test(tag) ||
+      !(bytes instanceof Uint8Array)
+    ) {
+      throw new RangeError("Expected four printable ASCII characters and Uint8Array table bytes");
+    }
+  }
+  return encodeWoff2(assembleSfnt(0x00010000, tables));
 }
 
 export interface SubsetOptions {

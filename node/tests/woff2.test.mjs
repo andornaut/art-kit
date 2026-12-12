@@ -3,13 +3,34 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { encodeWoff2 } from "@andornaut/art-kit/build/woff2";
+import { encodeWoff2, encodeWoff2FromTables } from "@andornaut/art-kit/build/woff2";
 import decompress from "wawoff2/decompress.js";
 
 const root = process.env.ART_KIT_TEST_FIXTURES;
 const { assertFontSemantics, tables } = await import(`${root}/woff2-semantics.mjs`);
 const font = (weight) => readFileSync(`${root}/LiberationSans-${weight}.ttf`);
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
+
+test("WOFF2 from authored tables matches whole-font encoding and preserves table bytes", async () => {
+  const input = font("Regular");
+  const original = tables(input);
+  const unordered = new Map([...original].reverse());
+  const before = [...unordered].map(([tag, bytes]) => [tag, Buffer.from(bytes)]);
+  const output = await encodeWoff2FromTables(unordered);
+  assert.deepEqual(output, await encodeWoff2(input));
+  assert.deepEqual([...unordered], before);
+
+  const invalid = [
+    new Map([...original].filter(([tag]) => tag !== "head")),
+    new Map(original).set("head", new Uint8Array(53)),
+    new Map(original).set("glyf-invalid", new Uint8Array()),
+    new Map(original).set(1234, new Uint8Array()),
+    new Map(original).set("name", []),
+  ];
+  await Promise.all(
+    invalid.map((entries) => assert.rejects(encodeWoff2FromTables(entries), RangeError)),
+  );
+});
 
 test("WOFF2 retains full TrueType tables and every glyph's outlines and hinting deterministically", async () => {
   // Existing SIL OFL fixtures, not MIT helper-code assets; no new font payload is published.

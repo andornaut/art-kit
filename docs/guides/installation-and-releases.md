@@ -18,6 +18,11 @@ and commit its lockfile. Install the [optional peers](../reference/package.md#ru
 
 ## Released dependency
 
+### Upgrading to 0.39
+
+- Use `encodeWoff2FromTables(tables)` from `build/woff2` to encode a map of authored TrueType
+  tables. Art Kit assembles the table directory and checksums before encoding.
+
 ### Upgrading to 0.38
 
 - Call `compareRgba(expected, actual)` with two decoded images. Remove the empty `backgrounds`
