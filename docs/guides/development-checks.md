@@ -16,6 +16,9 @@ Make runs `tests/container/check-stock` using the stock images pinned in `tests/
 
 For Make checks, set `CHECK_CPUS` to a positive decimal with a leading digit to use fewer CPUs. Values above four or at zero are rejected before Docker starts.
 
+Run `scripts/provision.sh --help` or `scripts/pack.sh --help` to see the required paths. Use
+`node scripts/container.mts --help` to list both commands. Help exits before launching Docker.
+
 Check, pack and provision containers have a 4 GiB memory ceiling. `scripts/provision.sh` and `scripts/pack.sh` run `scripts/container.mts` with host Node through type stripping. Both wait for the one-minute load to fall below 20 before launching Docker. Pack archives the packaging script and payload from the same committed revision. Their builds and downloads run in a `node:24.24.0` container as uid 19001 (`--user 19001:19001 -e HOME=/tmp`), with four CPUs, a read-only root and no network except while provisioning. Host paths are read-only bind mounts. Writable state lives in a per-run `/tmp` volume, outputs leave through `docker cp`, and owned containers and volumes are removed on exit.
 
 | Command                                                 | Effect                                                                                                |

@@ -327,17 +327,30 @@ const COMMANDS: Record<keyof typeof USAGE, (...args: string[]) => Promise<void>>
   provision,
 };
 
+const HELP: ReadonlySet<string> = new Set(["--help", "-h"]);
 const [command, ...args] = process.argv.slice(2);
 try {
-  if (!Object.hasOwn(COMMANDS, command)) {
-    throw new Failure(`Usage: container.mts <${Object.keys(USAGE).join("|")}> ...`, 2);
+  if (HELP.has(command) && args.length === 0) {
+    console.log(
+      Object.values(USAGE)
+        .map((usage) => `Usage: container.mts ${usage}`)
+        .join("\n"),
+    );
+  } else {
+    if (!Object.hasOwn(COMMANDS, command)) {
+      throw new Failure(`Usage: container.mts <${Object.keys(USAGE).join("|")}> ...`, 2);
+    }
+    const name = command as keyof typeof USAGE;
+    const handler = COMMANDS[name];
+    const usage = `Usage: container.mts ${USAGE[name]}`;
+    if (args.length === 1 && HELP.has(args[0])) {
+      console.log(usage);
+    } else if (args.length !== handler.length) {
+      throw new Failure(usage, 2);
+    } else {
+      await handler(...args);
+    }
   }
-  const name = command as keyof typeof USAGE;
-  const handler = COMMANDS[name];
-  if (args.length !== handler.length) {
-    throw new Failure(`Usage: container.mts ${USAGE[name]}`, 2);
-  }
-  await handler(...args);
 } catch (error) {
   console.error(error instanceof Failure ? error.message : error);
   process.exitCode = error instanceof Failure ? error.code : 1;
