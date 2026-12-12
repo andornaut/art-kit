@@ -7,7 +7,7 @@ and download its tarball, `SOURCE_COMMIT` and `SHA256SUMS` into a scratch direct
 there, replacing the example version with the one you downloaded.
 
 ```sh
-version=0.36.0
+version=0.37.0
 sha256sum -c SHA256SUMS &&
   npm install "./art-kit-$version.tgz" pngjs@7.0.0 @jsquash/webp@1.5.0 &&
   node --input-type=module -e 'import { Grid } from "@andornaut/art-kit/build/grid"; console.log(typeof Grid)'
@@ -16,10 +16,9 @@ sha256sum -c SHA256SUMS &&
 The smoke check prints `function`. In a consumer project, [pin the public release URL](#released-dependency)
 and commit its lockfile. Install the [optional peers](../reference/package.md#runtime-and-peers) only for the APIs you use.
 
-## Unreleased changes on main
+## Released dependency
 
-The [API reference](../reference/api-reference.md) describes the source on `main`. The changes below
-apply when upgrading from the published `0.36.0` package to a release that contains them.
+### Upgrading to 0.37
 
 - Replace `fonts.fontCoverage(path)` with `fontCoverageOf(bytes)` from `build/fontCoverage`. Read the
   file in the caller. Glyph rasterization still checks coverage before drawing.
@@ -32,8 +31,6 @@ apply when upgrading from the published `0.36.0` package to a release that conta
 - Linear-to-sRGB byte conversion uses `rounding: "half-up"`. Bitmap text accepts rejection or a
   fallback with an explicit absent-glyph policy. WOFF2 subsetting preserves the original version
   name record.
-
-## Released dependency
 
 ### Upgrading to 0.36
 
