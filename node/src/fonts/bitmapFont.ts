@@ -42,10 +42,6 @@ function position(value: number) {
   return integer("Text position", SAFE_MIN, SAFE_MAX, value);
 }
 
-interface Placement extends Point {
-  glyph: BitmapGlyph;
-}
-
 function layout({ font, lineSpacing, missing }: BitmapTextOptions, origin: Point, text: string) {
   integer("Font base", SAFE_MIN, SAFE_MAX, font.base);
   integer("Font line height", 1, 16384, font.lineHeight);
@@ -68,7 +64,7 @@ function layout({ font, lineSpacing, missing }: BitmapTextOptions, origin: Point
     scalar(second);
     pairs.set(`${first},${second}`, integer("Kerning amount", SAFE_MIN, SAFE_MAX, amount));
   }
-  const placements: Placement[] = [];
+  const placements: (Point & { glyph: BitmapGlyph })[] = [];
   const lineAdvances: number[] = [];
   let left = Infinity,
     right = -Infinity,

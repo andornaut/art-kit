@@ -194,12 +194,8 @@ async function withContainer(
   }
 }
 
-interface ExecOptions extends RunOptions {
-  workdir?: string;
-}
-
 function exec(
-  options: ExecOptions,
+  options: RunOptions & { workdir?: string },
   container: Container,
   command: readonly string[],
 ): Promise<string> {
@@ -258,11 +254,6 @@ for (const [signal, number] of [
 
 // Commands
 
-interface Descriptor {
-  devDependencies: Record<string, string>;
-  peerDependencies: Record<string, string>;
-}
-
 async function pack(dependencyPath: string, outputPath: string): Promise<void> {
   const dependencies = realpathSync(dependencyPath);
   const output = emptyOutput(outputPath);
@@ -293,7 +284,10 @@ async function pack(dependencyPath: string, outputPath: string): Promise<void> {
 
 async function provision(outputPath: string): Promise<void> {
   const output = emptyOutput(outputPath);
-  const descriptor: Descriptor = JSON.parse(readFileSync(join(root, "node/package.json"), "utf8"));
+  const descriptor: {
+    devDependencies: Record<string, string>;
+    peerDependencies: Record<string, string>;
+  } = JSON.parse(readFileSync(join(root, "node/package.json"), "utf8"));
   const manifest = JSON.stringify({
     private: true,
     dependencies: { ...descriptor.devDependencies, ...descriptor.peerDependencies },

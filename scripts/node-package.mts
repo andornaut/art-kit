@@ -13,14 +13,6 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-interface Descriptor {
-  version: string;
-  exports: Record<string, unknown>;
-  devDependencies: Record<string, string>;
-  peerDependencies: Record<string, string>;
-  peerDependenciesMeta?: Record<string, { optional?: boolean }>;
-}
-
 // Subpaths that import the optional Skia peer; every other export must import without the optional peers.
 const SKIA_SUBPATHS = ["build/fonts"];
 
@@ -37,7 +29,13 @@ process.env.NODE_PATH = dependencies;
 // Pack uses the writable /tmp volume and exports /tmp/out. Checks use a separate scratch tree.
 const work = process.env.ART_KIT_PACKAGE_WORK ?? "/tmp/work";
 const root = `${work}/source`;
-const descriptor: Descriptor = JSON.parse(readFileSync(`${root}/node/package.json`, "utf8"));
+const descriptor: {
+  version: string;
+  exports: Record<string, unknown>;
+  devDependencies: Record<string, string>;
+  peerDependencies: Record<string, string>;
+  peerDependenciesMeta?: Record<string, { optional?: boolean }>;
+} = JSON.parse(readFileSync(`${root}/node/package.json`, "utf8"));
 for (const [name, expected] of Object.entries<string>({
   ...descriptor.devDependencies,
   ...descriptor.peerDependencies,

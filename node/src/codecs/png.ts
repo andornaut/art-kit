@@ -252,13 +252,6 @@ interface ZlibHandle {
   ): void;
 }
 
-// The engine fields node:zlib's own one-shot deflateSync drives: the native handle and the
-// [availOut, availIn] state it reports after each call.
-interface DeflateEngine {
-  _handle?: ZlibHandle | null;
-  _writeState?: Uint32Array;
-}
-
 // Incremental synchronous deflate. It makes the same native calls as deflateSync with the same
 // output buffering, but keeps the stream open between inputs. Its output is the concatenation of
 // pieces.
@@ -288,7 +281,11 @@ class SyncDeflater {
     const engine = createDeflate(options);
     // Errors also reach engine.errored synchronously; this listener keeps the later event quiet.
     engine.on("error", () => {});
-    const { _handle: handle, _writeState: state } = engine as unknown as DeflateEngine;
+    // These are the native handle and [availOut, availIn] state used by node:zlib's deflateSync.
+    const { _handle: handle, _writeState: state } = engine as unknown as {
+      _handle?: ZlibHandle | null;
+      _writeState?: Uint32Array;
+    };
     if (typeof handle?.writeSync !== "function" || !(state instanceof Uint32Array)) {
       engine.close();
       return undefined;
