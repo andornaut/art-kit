@@ -37,14 +37,7 @@ function validate(image: RgbaImage): void {
  * Compare raw straight RGBA8, including RGB under zero alpha.
  * Unequal dimensions return only their dimensions. No input is mutated and no I/O occurs.
  */
-export function compareRgba(
-  options: { backgrounds: readonly [] },
-  expected: RgbaImage,
-  actual: RgbaImage,
-): RgbaComparison {
-  if (!Array.isArray(options?.backgrounds) || options.backgrounds.length !== 0) {
-    throw new RangeError("Backgrounds must be an empty array");
-  }
+export function compareRgba(expected: RgbaImage, actual: RgbaImage): RgbaComparison {
   validate(expected);
   validate(actual);
   if (expected.width !== actual.width || expected.height !== actual.height) {

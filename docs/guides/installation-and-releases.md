@@ -18,6 +18,11 @@ and commit its lockfile. Install the [optional peers](../reference/package.md#ru
 
 ## Released dependency
 
+### Upgrading to 0.38
+
+- Call `compareRgba(expected, actual)` with two decoded images. Remove the empty `backgrounds`
+  options argument. Image validation, byte equality and dimension reporting are unchanged.
+
 ### Upgrading to 0.37
 
 - Replace `fonts.fontCoverage(path)` with `fontCoverageOf(bytes)` from `build/fontCoverage`. Read the

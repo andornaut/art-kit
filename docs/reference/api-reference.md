@@ -115,7 +115,7 @@ Callers choose indexed-first fallback, PNG versus WebP and output metadata. The 
 
 ## Development image comparison
 
-Import `compareRgba` from `@andornaut/art-kit/build/compareRgba`. Call `compareRgba({ backgrounds: [] }, expected, actual)` with decoded straight RGBA8 images. The diagnostic compares bytes without decoding or file access.
+Import `compareRgba` from `@andornaut/art-kit/build/compareRgba`. Call `compareRgba(expected, actual)` with decoded straight RGBA8 images. The diagnostic compares bytes without decoding or file access.
 
 Different dimensions return `{ kind: "dimension-mismatch", expected, actual }`. Equal dimensions return `kind: "compared"`, width, height and `raw.equal`. The comparison includes all four channels, including RGB under zero alpha.
 
