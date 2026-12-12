@@ -12,11 +12,9 @@ export interface BuildSet {
 /** Build sets by name. Declaration (insertion) order breaks ties in the build order. */
 export type BuildSets = Readonly<Record<string, BuildSet>>;
 
-/** A directory of one module per set, named `<set><extension>`. */
+/** A directory of one module per set, named `<set>.ts`. */
 export interface ModuleDirectory {
   readonly directory: string;
-  /** Defaults to `.ts`. */
-  readonly extension?: string;
 }
 
 /** The module directory to reconcile with the sets: every module is a set or a listed non-set. */
@@ -56,9 +54,9 @@ export function setProblems(
   const { modules, strictOrder = false } = checks;
   const problems: string[] = [];
   if (modules && found) {
-    const { directory, extension = ".ts", nonSets } = modules;
+    const { directory, nonSets } = modules;
     const listed = new Set(nonSets);
-    const modulePath = (name: string) => join(directory, `${name}${extension}`);
+    const modulePath = (name: string) => join(directory, `${name}.ts`);
     for (const name of [...found].sort(byCodeUnit)) {
       if (!own(sets, name) && !listed.has(name)) {
         problems.push(`Module ${modulePath(name)} must be a set or a listed non-set`);

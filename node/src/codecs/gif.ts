@@ -2,10 +2,10 @@
 import type { RgbaImage } from "../raster/rgbaImage.js";
 
 export interface GifOptions {
-  // Milliseconds, one for every frame or one per frame; stored in hundredths, truncated.
-  durations: number | readonly number[];
-  // Repetitions after the first play, 0 for forever; omitted writes no loop extension.
-  loop?: number;
+  // Milliseconds per frame, truncated to hundredths of a second.
+  durations: readonly number[];
+  // Loop indefinitely.
+  loop: 0;
 }
 
 const MAX_COLOURS = 256;
@@ -18,18 +18,15 @@ interface Frame {
   duration: number;
 }
 
-function perFrame(durations: number | readonly number[], count: number): number[] {
-  const list =
-    typeof durations === "number" ? Array<number>(count).fill(durations) : [...durations];
-  if (list.length !== count) {
+function checkDurations(durations: readonly number[], count: number): void {
+  if (durations.length !== count) {
     throw new RangeError(`Durations must have ${count} values, one per frame`);
   }
-  for (const ms of list) {
+  for (const ms of durations) {
     if (!Number.isFinite(ms) || ms < 0 || Math.trunc(ms / 10) > 0xffff) {
       throw new RangeError("Duration must be finite, nonnegative and below 655360 ms");
     }
   }
-  return list;
 }
 
 // Each pixel as RGBA (R in the high byte), its distinct colours in first-use order and the one
@@ -151,7 +148,7 @@ function tableBits(count: number): number {
 // transparent RGBA value or more than 256 colours in a frame throw RangeError. Frames share a
 // global palette when they hold at most 256 colours together, otherwise each has its own.
 export function encodeGif(options: GifOptions, frames: readonly RgbaImage[]): Uint8Array {
-  const { loop } = options;
+  const { durations, loop } = options;
   if (frames.length === 0) {
     throw new RangeError("Frames must not be empty");
   }
@@ -159,10 +156,10 @@ export function encodeGif(options: GifOptions, frames: readonly RgbaImage[]): Ui
   if (![width, height].every((side) => Number.isInteger(side) && side >= 1 && side <= 0xffff)) {
     throw new RangeError("Frame dimensions must be integers in 1..65535");
   }
-  if (loop !== undefined && !(Number.isInteger(loop) && loop >= 0 && loop <= 0xffff)) {
-    throw new RangeError("Loop must be an integer in 0..65535");
+  if (loop !== 0) {
+    throw new RangeError("Loop must be 0");
   }
-  const durations = perFrame(options.durations, frames.length);
+  checkDurations(durations, frames.length);
   const kept: Frame[] = [];
   frames.forEach((image, index) => {
     if (image.width !== width || image.height !== height) {
@@ -187,11 +184,9 @@ export function encodeGif(options: GifOptions, frames: readonly RgbaImage[]): Ui
   if (global) {
     out.table(global, globalBits);
   }
-  if (loop !== undefined) {
-    out.u8(0x21, 0xff, 11, ...new TextEncoder().encode("NETSCAPE2.0"), 3, 1);
-    out.u16(loop);
-    out.u8(0);
-  }
+  out.u8(0x21, 0xff, 11, ...new TextEncoder().encode("NETSCAPE2.0"), 3, 1);
+  out.u16(0);
+  out.u8(0);
   kept.forEach((frame, position) => {
     const colours = global ?? frame.colours;
     const indexOf = new Map(colours.map((rgba, index) => [rgba, index]));

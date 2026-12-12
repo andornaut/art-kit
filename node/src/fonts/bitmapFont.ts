@@ -18,7 +18,7 @@ export interface BitmapTextOptions {
   font: BitmapFont;
   /** Added to lineHeight to form a positive integer line pitch; no implicit leading. */
   lineSpacing: number;
-  missing: "reject" | "skip" | { fallback: number; absent: "reject" | "skip" };
+  missing: "reject" | { fallback: number; absent: "reject" | "skip" };
 }
 
 export interface BitmapTextMeasurement {
@@ -49,9 +49,9 @@ function layout({ font, lineSpacing, missing }: BitmapTextOptions, origin: Point
   integer("Font height", 1, 16384, font.height);
   integer("Line spacing", SAFE_MIN, SAFE_MAX, lineSpacing);
   const pitch = integer("Line pitch", 1, SAFE_MAX, font.lineHeight + lineSpacing);
-  if (missing !== "reject" && missing !== "skip") {
+  if (missing !== "reject") {
     if (!missing || typeof missing !== "object" || !["reject", "skip"].includes(missing.absent)) {
-      throw new RangeError('missing must be "reject", "skip" or { fallback, absent }');
+      throw new RangeError('missing must be "reject" or { fallback, absent }');
     }
     scalar(missing.fallback);
   }

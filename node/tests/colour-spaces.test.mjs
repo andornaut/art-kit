@@ -132,25 +132,22 @@ test("byte and unit channels share the 0.04045 transfer, equal to WCAG 2.0 for e
 });
 
 test("linear channels encode back to sRGB with explicit gamut and rounding", () => {
-  for (const rounding of ["half-even", "half-up"]) {
-    for (const byte of BYTES) {
-      const linear = srgbToLinear({ range: "byte" }, byte);
-      assert.equal(linearToSrgb({ gamut: "reject", range: "byte", rounding }, linear), byte);
-    }
+  for (const byte of BYTES) {
+    const linear = srgbToLinear({ range: "byte" }, byte);
+    assert.equal(
+      linearToSrgb({ gamut: "reject", range: "byte", rounding: "half-up" }, linear),
+      byte,
+    );
   }
   for (const value of [0, 0.002, 0.5, 1]) {
     const encoded = linearToSrgb({ gamut: "reject", range: "unit" }, value);
     assert.ok(Math.abs(srgbToLinear({ range: "unit" }, encoded) - value) < 1e-12);
   }
   // Encoded levels of exactly 0.5 and 2.5 on the linear branch. No fuzzy tie tolerance.
-  for (const [linear, even, up] of [
-    [0.00015176349177441873, 0, 1],
-    [0.0007588174588720937, 2, 3],
+  for (const [linear, up] of [
+    [0.00015176349177441873, 1],
+    [0.0007588174588720937, 3],
   ]) {
-    assert.equal(
-      linearToSrgb({ gamut: "clip", range: "byte", rounding: "half-even" }, linear),
-      even,
-    );
     assert.equal(linearToSrgb({ gamut: "clip", range: "byte", rounding: "half-up" }, linear), up);
   }
   // Unit output is the unrounded transfer: linear 1 encodes to 1.055 - 0.055.

@@ -26,9 +26,9 @@ export function hex(colour: Triple): string {
 }
 /** The scale of an sRGB channel: a byte (an integer in 0..255) or a unit value (a number in 0..1). */
 export type SrgbRange = "byte" | "unit";
-/** Byte output rounds with a required policy; unit output is unrounded. */
+/** Byte output rounds half up; unit output is unrounded. */
 export type LinearToSrgbOptions =
-  | { gamut: "clip" | "reject"; range: "byte"; rounding: "half-even" | "half-up" }
+  | { gamut: "clip" | "reject"; range: "byte"; rounding: "half-up" }
   | { gamut: "clip" | "reject"; range: "unit" };
 function checkRange(range: SrgbRange): void {
   if (range !== "byte" && range !== "unit") {
@@ -88,7 +88,9 @@ export function linearToSrgb(options: LinearToSrgbOptions, channel: number): num
     throw new RangeError('Gamut must be "clip" or "reject"');
   }
   if (options.range === "byte") {
-    checkRounding(options.rounding);
+    if (options.rounding !== "half-up") {
+      throw new RangeError('Rounding must be "half-up"');
+    }
   } else if ("rounding" in options) {
     throw new RangeError('Rounding applies only to range "byte"');
   }
@@ -99,7 +101,7 @@ export function linearToSrgb(options: LinearToSrgbOptions, channel: number): num
     throw new RangeError("Linear channel must be inside the sRGB gamut");
   }
   return options.range === "byte"
-    ? roundLevel(options.rounding, encoded(channel))
+    ? Math.floor(encoded(channel) + 0.5)
     : encodedUnit(Math.max(0, Math.min(1, channel)));
 }
 /** Relative luminance 0.2126 R + 0.7152 G + 0.0722 B of the srgbToLinear channels. */

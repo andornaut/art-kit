@@ -88,7 +88,6 @@ test("bitmap font measures signed metrics, original-code-point fallback and lite
   const font = { ...opts.font, glyphs: new Map(opts.font.glyphs) };
   font.glyphs.delete(63);
   assert.deepEqual(measureBitmapText({ ...opts, font }, "AΩV").lineAdvances, [4]);
-  assert.deepEqual(measureBitmapText({ ...opts, missing: "skip" }, "AΩV").lineAdvances, [4]);
   assert.throws(
     () => measureBitmapText({ ...opts, missing: "reject" }, "Ω"),
     /Glyph U\+3A9 must be in the font/,

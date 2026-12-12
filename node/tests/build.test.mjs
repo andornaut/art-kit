@@ -373,13 +373,6 @@ const selfChecks = [
     ],
   },
   {
-    name: "another extension",
-    files: ["a.mjs", "b.ts", "c.mjs"],
-    entries: [["a"]],
-    checks: { modules: { extension: ".mjs", nonSets: [] } },
-    problems: (dir) => [`Module ${join(dir, "c.mjs")} must be a set or a listed non-set`],
-  },
-  {
     name: "strictOrder names each set declared before a need",
     files: [],
     entries: [["top", ["base", "mid"]], ["mid", ["base"]], ["base"]],
@@ -524,24 +517,18 @@ for (const { argv, errors: expected = [], lines: logged = [], name, status, ...r
 
 // Each child writes its argv to <name>.out; the rest exit as their name says.
 const children = {
-  "ok.mjs": "",
-  "status.mjs": "process.exitCode = 3;",
-  "signal.mjs": "process.kill(process.pid, 'SIGTERM');",
+  "ok.ts": "",
+  "status.ts": "process.exitCode = 3;",
+  "signal.ts": "process.kill(process.pid, 'SIGTERM');",
 };
 
 const spawns = [
-  { name: "default args", set: "ok", options: {}, args: ["build"] },
-  {
-    name: "custom args",
-    set: "ok",
-    options: { args: ["build", "--fast"] },
-    args: ["build", "--fast"],
-  },
-  { name: "nonzero exit", set: "status", options: {}, args: ["build"], error: "exit 3" },
-  { name: "signal", set: "signal", options: {}, args: ["build"], error: "signal SIGTERM" },
+  { name: "default args", set: "ok", args: ["build"] },
+  { name: "nonzero exit", set: "status", args: ["build"], error: "exit 3" },
+  { name: "signal", set: "signal", args: ["build"], error: "signal SIGTERM" },
 ];
 
-for (const { args, error, name, options, set } of spawns) {
+for (const { args, error, name, set } of spawns) {
   test(`nodeBuild: ${name}`, async (t) => {
     const dir = await moduleDir(t, []);
     await Promise.all(
@@ -554,13 +541,13 @@ for (const { args, error, name, options, set } of spawns) {
         ),
       ),
     );
-    const build = nodeBuild({ directory: dir, extension: ".mjs", ...options }, set);
+    const build = nodeBuild({ directory: dir }, set);
     if (error) {
       assert.throws(build, (caught) => caught.message === error);
     } else {
       build();
     }
-    assert.deepEqual(JSON.parse(await readFile(join(dir, `${set}.mjs.out`), "utf8")), args);
+    assert.deepEqual(JSON.parse(await readFile(join(dir, `${set}.ts.out`), "utf8")), args);
   });
 }
 

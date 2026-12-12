@@ -60,26 +60,16 @@ export async function encodeLosslessWebp(image: RgbaImage): Promise<Uint8Array> 
   return encode(LOSSLESS, image);
 }
 
-/** Lossy RGB WebP; alphaQuality 100 preserves alpha bytes. RGB, including hidden RGB, can change. */
+/** Lossy RGB WebP with preserved alpha bytes. RGB, including hidden RGB, can change. */
 export async function encodeLossyWebp(
-  options: { quality: number; method: number; alphaQuality: number; exact: boolean },
+  options: { quality: number; method: 6; alphaQuality: 100; exact: false },
   image: RgbaImage,
 ): Promise<Uint8Array> {
   if (!Number.isFinite(options?.quality) || options.quality < 0 || options.quality > 100) {
     throw new RangeError("Quality must be finite in 0..100");
   }
-  if (!Number.isInteger(options.method) || options.method < 0 || options.method > 6) {
-    throw new RangeError("Method must be an integer in 0..6");
-  }
-  if (
-    !Number.isInteger(options.alphaQuality) ||
-    options.alphaQuality < 0 ||
-    options.alphaQuality > 100
-  ) {
-    throw new RangeError("Alpha quality must be an integer in 0..100");
-  }
-  if (typeof options.exact !== "boolean") {
-    throw new RangeError("Exact must be a boolean");
+  if (options.method !== 6 || options.alphaQuality !== 100 || options.exact !== false) {
+    throw new RangeError("Lossy WebP options must use method 6, alpha quality 100 and exact false");
   }
   const { data, height, width } = image;
   // libwebp encode.h: WEBP_MAX_DIMENSION is 16383, inclusive.
@@ -92,10 +82,10 @@ export async function encodeLossyWebp(
   return encode(
     {
       ...defaultOptions,
-      alpha_quality: options.alphaQuality,
-      exact: options.exact ? 1 : 0,
+      alpha_quality: 100,
+      exact: 0,
       lossless: 0,
-      method: options.method,
+      method: 6,
       quality: options.quality,
     },
     image,

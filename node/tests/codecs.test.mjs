@@ -21,7 +21,7 @@ test("lossy WebP rejects invalid required options and RGBA before initializing W
     compilations++;
     throw new Error("Invalid input must not initialize WASM");
   });
-  const options = { quality: 72.5, method: 6, alphaQuality: 100, exact: true };
+  const options = { quality: 72.5, method: 6, alphaQuality: 100, exact: false };
   const image = { width: 1, height: 1, data: new Uint8Array(4) };
   const rejections = [];
   for (const key of Object.keys(options)) {
@@ -120,8 +120,8 @@ test("lossy WebP matches direct pinned codec settings, repeats bytes and preserv
     await readFile(createRequire(import.meta.url).resolve("@jsquash/webp/codec/enc/webp_enc.wasm")),
   );
   const oracle = await initEmscriptenModule(encoderFactory, wasm);
-  const high = Object.freeze({ quality: 72.5, method: 6, alphaQuality: 100, exact: true });
-  const low = Object.freeze({ quality: 24, method: 0, alphaQuality: 37, exact: false });
+  const high = Object.freeze({ quality: 72.5, method: 6, alphaQuality: 100, exact: false });
+  const low = Object.freeze({ ...high, quality: 24 });
   // Independent calls to the pinned non-SIMD codec, with literal raw codec settings.
   const expectedHigh = new Uint8Array(
     oracle.encode(data.slice(), width, height, {
@@ -130,7 +130,7 @@ test("lossy WebP matches direct pinned codec settings, repeats bytes and preserv
       quality: 72.5,
       method: 6,
       alpha_quality: 100,
-      exact: 1,
+      exact: 0,
     }),
   );
   const expectedLow = new Uint8Array(
@@ -138,8 +138,8 @@ test("lossy WebP matches direct pinned codec settings, repeats bytes and preserv
       ...defaultOptions,
       lossless: 0,
       quality: 24,
-      method: 0,
-      alpha_quality: 37,
+      method: 6,
+      alpha_quality: 100,
       exact: 0,
     }),
   );
@@ -156,7 +156,7 @@ test("lossy WebP matches direct pinned codec settings, repeats bytes and preserv
   const opaqueRgb = (pixels) =>
     pixels.filter((_, i) => i % 4 !== 3 && data[i - (i % 4) + 3] === 255);
   assert.notDeepEqual(opaqueRgb(decoded.data), opaqueRgb(data));
-  assert.notDeepEqual(alpha((await decodeWebp(lowBytes)).data), alpha(data));
+  assert.deepEqual(alpha((await decodeWebp(lowBytes)).data), alpha(data));
   assert.deepEqual(data, before);
 });
 
@@ -168,7 +168,7 @@ test("decodeWebp returns the pinned decoder's RGBA, repeats exactly and rejects 
   const lossless = await encodeLosslessWebp(image);
   assert.deepEqual(await decodeWebpExport(lossless), image, "Lossless round trip");
   const lossy = await encodeLossyWebp(
-    { alphaQuality: 100, exact: true, method: 6, quality: 80 },
+    { alphaQuality: 100, exact: false, method: 6, quality: 80 },
     image,
   );
   const decoded = await decodeWebpExport(lossy);

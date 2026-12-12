@@ -57,11 +57,6 @@ export interface CommandOptions extends BuildOptions {
   readonly error?: (line: string) => void;
 }
 
-export interface NodeBuildOptions extends ModuleDirectory {
-  /** Arguments after the module path; defaults to `["build"]`. */
-  readonly args?: readonly string[];
-}
-
 export interface BuildResult {
   /** The sets that ran, in order. */
   readonly order: readonly string[];
@@ -104,7 +99,8 @@ class CheckError extends Error {
 }
 
 // The names, without the extension, of the files in directory that end with it.
-function moduleNames({ directory, extension = ".ts" }: ModuleDirectory): Set<string> {
+function moduleNames({ directory }: ModuleDirectory): Set<string> {
+  const extension = ".ts";
   const names = new Set<string>();
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const { name } = entry;
@@ -144,14 +140,13 @@ export function checkSets(checks: SetChecks, sets: BuildSets): void {
 }
 
 /**
- * A build step that runs `node <directory>/<set><extension> ...args` in its own process with the
+ * A build step that runs `node <directory>/<set>.ts build` in its own process with the
  * current Node executable and inherited stdio. A spawn failure throws its error; a nonzero exit
  * throws `exit <status>` and a signal `signal <name>`, which the build runner wraps in `BuildError`.
  */
-export function nodeBuild(options: NodeBuildOptions, set: string): () => void {
-  const { args = ["build"], directory, extension = ".ts" } = options;
+export function nodeBuild({ directory }: ModuleDirectory, set: string): () => void {
   return () => {
-    const result = spawnSync(process.execPath, [join(directory, `${set}${extension}`), ...args], {
+    const result = spawnSync(process.execPath, [join(directory, `${set}.ts`), "build"], {
       stdio: "inherit",
     });
     if (result.error) {

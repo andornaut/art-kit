@@ -129,14 +129,14 @@ function merged(durations, frames) {
 }
 
 for (const [name, { frames, options, pillow }] of Object.entries(reference.gif)) {
-  test(`GIF ${name} holds every distinct frame whole with Pillow's timing and loop`, () => {
-    const { duration, loop } = options;
+  test(`GIF ${name} holds every distinct frame whole with Pillow's timing and loops indefinitely`, () => {
+    const { duration } = options;
     const inputs = frames.map(image);
-    const gif = parseGif(encodeGif({ durations: duration, loop }, inputs));
+    const durations = typeof duration === "number" ? inputs.map(() => duration) : duration;
+    const gif = parseGif(encodeGif({ durations, loop: 0 }, inputs));
     assert.equal(gif.trailing, 0);
     assert.deepEqual([gif.width, gif.height], pillow.size);
-    assert.equal(gif.loop ?? null, pillow.loop);
-    const durations = typeof duration === "number" ? inputs.map(() => duration) : duration;
+    assert.equal(gif.loop, 0);
     const kept = merged(durations, inputs);
     assert.equal(gif.frames.length, pillow.frames.length);
     gif.frames.forEach((frame, i) => {
@@ -149,12 +149,17 @@ for (const [name, { frames, options, pillow }] of Object.entries(reference.gif))
 
 test("GIF frames beyond 256 colours together use local colour tables", () => {
   const { frames, options } = reference.gif.noise;
-  const gif = parseGif(encodeGif({ durations: options.duration }, frames.map(image)));
+  const gif = parseGif(encodeGif({ durations: options.duration, loop: 0 }, frames.map(image)));
   assert.deepEqual(
     gif.frames.map((frame) => frame.local),
     [true, true],
   );
-  const small = parseGif(encodeGif({ durations: 10 }, reference.gif.pigeon.frames.map(image)));
+  const small = parseGif(
+    encodeGif(
+      { durations: reference.gif.pigeon.frames.map(() => 10), loop: 0 },
+      reference.gif.pigeon.frames.map(image),
+    ),
+  );
   assert.ok(small.frames.every((frame) => !frame.local));
 });
 
@@ -163,23 +168,23 @@ test("GIF rejects input it cannot encode exactly", () => {
   const two = (a, b) => ({ width: 2, height: 1, data: Uint8Array.from([...a, ...b]) });
   const noise = image(reference.gif.noise.frames[0]);
   const cases = [
-    [{ durations: 10 }, [pixel(1, 2, 3, 128)], "Frame 0 pixel 0 alpha must be 0 or 255"],
+    [{ durations: [10], loop: 0 }, [pixel(1, 2, 3, 128)], "Frame 0 pixel 0 alpha must be 0 or 255"],
     [
-      { durations: 10 },
+      { durations: [10], loop: 0 },
       [two([0, 0, 0, 0], [1, 1, 1, 0])],
       "Frame 0 must have at most one fully transparent RGBA value",
     ],
     [
-      { durations: 10 },
+      { durations: [10, 10], loop: 0 },
       [noise, pixel(1, 1, 1, 255)],
       `Frame 1 must be ${noise.width}x${noise.height}`,
     ],
     [
-      { durations: [10] },
+      { durations: [10], loop: 0 },
       [pixel(1, 1, 1, 255), pixel(2, 2, 2, 255)],
       "Durations must have 2 values, one per frame",
     ],
-    [{ durations: 10 }, [], "Frames must not be empty"],
+    [{ durations: [10], loop: 0 }, [], "Frames must not be empty"],
   ];
   for (const [options, frames, message] of cases) {
     assert.throws(() => encodeGif(options, frames), { name: "RangeError", message });
@@ -188,7 +193,7 @@ test("GIF rejects input it cannot encode exactly", () => {
   for (let i = 0; i < 257; i++) {
     many.data.set([i & 0xff, i >> 8, 0, 255], i * 4);
   }
-  assert.throws(() => encodeGif({ durations: 10 }, [many]), {
+  assert.throws(() => encodeGif({ durations: [10], loop: 0 }, [many]), {
     name: "RangeError",
     message: "Frame 0 must have at most 256 colours",
   });

@@ -38,7 +38,7 @@ export interface SubsetOptions {
   label?: string;
   /**
    * Renames the subset, for licences such as a SIL OFL Reserved Font Name: IDs 1, 3, 4, 6 and 16
-   * (when present) and optionally 5 are replaced; copyright and licence records stay unchanged.
+   * (when present) are replaced; copyright and licence records stay unchanged.
    */
   names?: FontNames;
 }

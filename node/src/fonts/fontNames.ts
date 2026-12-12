@@ -10,8 +10,6 @@ export interface FontNames {
   postScriptName: string;
   /** Unique identifier (ID 3). */
   uniqueId: string;
-  /** Version string (ID 5); kept when omitted. */
-  version?: string;
   /** Names the new and remaining naming records must not contain, compared case-insensitively. */
   reserved?: readonly string[];
 }
@@ -47,9 +45,6 @@ export function nameReplacements(names: FontNames): Map<number, string> {
     [6, text(names.postScriptName, "PostScript name")],
     [16, family],
   ]);
-  if (names.version !== undefined) {
-    replacements.set(5, text(names.version, "Font version"));
-  }
   const postScript = replacements.get(6)!;
   if (!POSTSCRIPT.test(postScript) || POSTSCRIPT_FORBIDDEN.test(postScript)) {
     throw new RangeError(

@@ -9,6 +9,5 @@ export {
   type ModuleCheck,
   type ModuleDirectory,
   nodeBuild,
-  type NodeBuildOptions,
   type SetChecks,
 } from "./build.js";
