@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 
 import { fontCoverageOf } from "@andornaut/art-kit/build/fontCoverage";
-import { fontCoverage, rasteriseGlyphs } from "@andornaut/art-kit/build/fonts";
+import { rasteriseGlyphs } from "@andornaut/art-kit/build/fonts";
 import { buildBitmapFontFromGlyphs } from "@andornaut/art-kit/build/glyphAtlas";
 import { decodePng } from "@andornaut/art-kit/build/png";
 import { Canvas, FontLibrary } from "skia-canvas";
@@ -261,10 +261,6 @@ for (const [name, bytes, expected] of [
 ]) {
   test(`font coverage reads the mapped code points: ${name}`, () => {
     assert.deepEqual(
-      [...fontCoverage(write(bytes))].sort((a, b) => a - b),
-      expected,
-    );
-    assert.deepEqual(
       [...fontCoverageOf(bytes)].sort((a, b) => a - b),
       expected,
     );
@@ -349,16 +345,17 @@ for (const [name, bytes, reason] of [
 ]) {
   test(`font coverage rejects ${name}`, () => {
     const path = write(bytes);
-    assert.throws(() => fontCoverage(path), { name: "RangeError", message: `${path} ${reason}` });
+    assert.throws(() => rasteriseGlyphs({ ...options(), path }), {
+      name: "RangeError",
+      message: `${path} ${reason}`,
+    });
     assert.throws(() => fontCoverageOf(bytes), { name: "RangeError", message: `Font ${reason}` });
-    assert.throws(() => rasteriseGlyphs({ ...options(), path }), RangeError);
   });
 }
 
 for (const weight of ["Regular", "Bold"]) {
   test(`font coverage of the Liberation Sans ${weight} fixture`, () => {
-    const coverage = fontCoverage(font(weight));
-    assert.deepEqual(fontCoverageOf(readFileSync(font(weight))), coverage);
+    const coverage = fontCoverageOf(readFileSync(font(weight)));
     for (const char of [...CHARS, "é", "€", "–"]) {
       assert.ok(coverage.has(char.codePointAt(0)), char);
     }
@@ -368,11 +365,9 @@ for (const weight of ["Regular", "Bold"]) {
   });
 }
 
-test("font coverage from bytes matches the file reader for the variable Tiny5 fixture", () => {
+test("font coverage reads the variable Tiny5 fixture", () => {
   const path = `${fixtures}/tiny5/Tiny5.ttf`;
-  const coverage = fontCoverage(path);
-  assert.ok(coverage.size > 0);
-  assert.deepEqual(fontCoverageOf(readFileSync(path)), coverage);
+  assert.ok(fontCoverageOf(readFileSync(path)).size > 0);
 });
 
 // The two games' pipelines over rasteriseGlyphs reproduce their frozen buildBitmapFont outputs.

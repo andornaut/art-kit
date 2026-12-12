@@ -146,7 +146,7 @@ export function checkSets(checks: SetChecks, sets: BuildSets): void {
 /**
  * A build step that runs `node <directory>/<set><extension> ...args` in its own process with the
  * current Node executable and inherited stdio. A spawn failure throws its error; a nonzero exit
- * throws `exit <status>` and a signal `signal <name>`, which `runBuilds` wraps in `BuildError`.
+ * throws `exit <status>` and a signal `signal <name>`, which the build runner wraps in `BuildError`.
  */
 export function nodeBuild(options: NodeBuildOptions, set: string): () => void {
   const { args = ["build"], directory, extension = ".ts" } = options;
@@ -167,7 +167,10 @@ export function nodeBuild(options: NodeBuildOptions, set: string): () => void {
 }
 
 // Run the sets in order after the self-checks, with the snapshot check around them.
-async function execute(options: BuildOptions, selected?: readonly string[]): Promise<BuildResult> {
+export async function execute(
+  options: BuildOptions,
+  selected?: readonly string[],
+): Promise<BuildResult> {
   const { check, log = console.log, sets } = options;
   if (check && "index" in check && check.index === true) {
     throw new RangeError("check.index has been removed");
@@ -206,21 +209,6 @@ async function execute(options: BuildOptions, selected?: readonly string[]): Pro
     throw new CheckError(changes);
   }
   return { changes, order };
-}
-
-/**
- * Run the selected sets (every set when none is selected) one at a time in `buildOrder`, logging
- * `build <set>` before each, after `checkSets` with the options' `strictOrder` and `modules`. A
- * failing build stops the run with `BuildError`. With `check`, the files under its paths are
- * snapshotted before the first build and after the last, and any difference throws `CheckError`;
- * with `check.outputs`, so do files after the run that no set's `outputs` or `check.static` contains.
- */
-export async function runBuilds(
-  options: BuildOptions,
-  selected?: readonly string[],
-): Promise<BuildResult> {
-  checkSets(options, options.sets);
-  return execute(options, selected);
 }
 
 const HELP: ReadonlySet<string> = new Set(["--help", "-h"]);

@@ -80,8 +80,8 @@
       "import": "./dist/fonts/glyphAtlas.js"
     },
     "./build/build": {
-      "types": "./dist/build/build.d.ts",
-      "import": "./dist/build/build.js"
+      "types": "./dist/build/command.d.ts",
+      "import": "./dist/build/command.js"
     },
     "./build/compareRgba": {
       "types": "./dist/raster/compareRgba.d.ts",

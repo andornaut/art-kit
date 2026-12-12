@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { fontCoverage, rasteriseGlyphs } from "@andornaut/art-kit/build/fonts";
+import { fontCoverageOf } from "@andornaut/art-kit/build/fontCoverage";
+import { rasteriseGlyphs } from "@andornaut/art-kit/build/fonts";
 import { encodeWoff2, subsetWoff2 } from "@andornaut/art-kit/build/woff2";
 import decompress from "wawoff2/decompress.js";
 
@@ -42,7 +43,7 @@ test("Subset WOFF2 maps exactly the strings' characters and renders them as the 
   const full = await encodeWoff2(input);
   assert.ok(output.length * 10 < full.length, `${output.length} bytes, full ${full.length}`);
   const subset = await decodedFile("regular.ttf", output);
-  assert.deepEqual(new Set(fontCoverage(subset)), wanted);
+  assert.deepEqual(fontCoverageOf(readFileSync(subset)), wanted);
   for (const id of [0, 1, 2, 13, 14]) {
     if (nameIds(input).has(id)) {
       assert.ok(nameIds(readFileSync(subset)).has(id), `name ID ${id} kept`);
@@ -79,7 +80,7 @@ test("Subset WOFF2 names every unmapped character and ignores controls", async (
   await assert.rejects(subsetWoff2({ strings: ["a"] }, input.subarray(0, 12)), RangeError);
   const ok = await subsetWoff2({ strings: ["ok\t\n"] }, input);
   assert.deepEqual(
-    new Set(fontCoverage(await decodedFile("controls.ttf", ok))),
+    fontCoverageOf(readFileSync(await decodedFile("controls.ttf", ok))),
     new Set([0x6f, 0x6b]),
   );
 });
@@ -134,7 +135,7 @@ test("Subset WOFF2 renames family, full, unique and PostScript names and keeps l
       `name ID ${id} kept`,
     );
   }
-  assert.deepEqual(new Set(fontCoverage(join(scratch, "renamed.ttf"))), wanted);
+  assert.deepEqual(fontCoverageOf(renamed), wanted);
   // Valid SFNT checksum adjustment: the whole file sums to 0xB1B0AFBA.
   const padded = Buffer.concat([renamed, Buffer.alloc((4 - (renamed.length % 4)) % 4)]);
   let sum = 0;

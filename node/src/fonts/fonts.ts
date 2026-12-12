@@ -51,22 +51,12 @@ function codePoint(char: string): number {
 }
 
 /**
- * The Unicode code points the TrueType or OpenType font file at path maps to a glyph other than
- * .notdef, read from its format 12 Unicode cmap subtable, else its format 4 one. Throws RangeError
- * for font collections, WOFF, other formats and malformed tables. build/fontCoverage reads bytes
- * through the same reader without Skia.
- */
-export function fontCoverage(path: string): ReadonlySet<number> {
-  return coverageOf(path, readFileSync(path));
-}
-
-/**
  * CPU Skia glyph rasterization. Each glyph is drawn alone, white, and trimmed to the pixels with
  * nonzero alpha: those are white with coverage in alpha and every other pixel is (0,0,0,0).
  * Offsets are integers from the pen and the line's top (base rows above the baseline); advances
  * and kerning round Skia's measurements to the nearest integer. Synthesis and cross-glyph
  * ligature and contextual substitutions are disabled. Font files remain immutable after
- * registration. Every character must be in the file's fontCoverage, so Skia never substitutes a
+ * registration. Every character must be mapped by the font's Unicode cmap, so Skia never substitutes a
  * system font: otherwise this throws RangeError listing each missing character.
  */
 export function rasteriseGlyphs(options: RasteriseOptions): RasterisedGlyphs {
@@ -85,7 +75,7 @@ export function rasteriseGlyphs(options: RasteriseOptions): RasterisedGlyphs {
   const path = realpathSync(options.path);
   let face = families.get(path);
   if (!face) {
-    const coverage = fontCoverage(path);
+    const coverage = coverageOf(path, readFileSync(path));
     face = { coverage, family: `art-kit-bitmap-${families.size}` };
     FontLibrary.use(face.family, path);
     families.set(path, face);

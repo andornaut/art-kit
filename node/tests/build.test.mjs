@@ -4,13 +4,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import {
-  buildCommand,
-  buildOrder,
-  checkSets,
-  nodeBuild,
-  runBuilds,
-} from "@andornaut/art-kit/build/build";
+import { buildCommand, buildOrder, nodeBuild } from "@andornaut/art-kit/build/build";
+
+const entry = import.meta.resolve("@andornaut/art-kit/build/build");
+const { checkSets, execute } = await import(new URL("./build.js", entry));
+
+async function runBuilds(options, selected) {
+  checkSets(options, options.sets);
+  return execute(options, selected);
+}
 
 // The error classes are internal; callers identify them by name.
 const named = (caught, name) => caught instanceof Error && caught.name === name;
@@ -643,11 +645,5 @@ test("outputs check fails on files no set output or static entry claims", async 
 
 test("build exports only its public API", async () => {
   const build = await import("@andornaut/art-kit/build/build");
-  assert.deepEqual(Object.keys(build).sort(), [
-    "buildCommand",
-    "buildOrder",
-    "checkSets",
-    "nodeBuild",
-    "runBuilds",
-  ]);
+  assert.deepEqual(Object.keys(build).sort(), ["buildCommand", "buildOrder", "nodeBuild"]);
 });
