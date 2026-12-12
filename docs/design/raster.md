@@ -3,8 +3,8 @@
 `grid` draws pixel frames and `raster` resolves and processes straight RGBA images without a
 canvas. Frozen Pillow 13.0.0 fixtures cover raster and drawing parity. Separate synthetic
 references cover the Float32 smooth filters and inverse Oklab, which takes explicit gamut and
-rounding policies. `build/compareRgba` reports raw and composite differences between decoded
-images for callers to evaluate.
+rounding policies. `build/compareRgba` reports dimension mismatches or exact RGBA byte equality,
+including RGB under zero alpha.
 
 `build/draw` enters through `node/src/raster/draw.ts`, which owns the public types, style
 resolution and argument handling. The private `draw/` modules hold pixel and segment writes
