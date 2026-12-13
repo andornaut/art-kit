@@ -56,3 +56,4 @@ Reference: [Boundaries](../reference/api-reference.md#boundaries), [Runtime and 
 | ak-0078 | Add the public release badge                                | [ak-0078.md](../work/ak-0078.md) |
 | ak-0079 | Update setup-node in the Test workflow                      | [ak-0079.md](../work/ak-0079.md) |
 | ak-0084 | Release Art-kit 0.36.0                                      | [ak-0084.md](../work/ak-0084.md) |
+| ak-0096 | Verify release source before installation                   | [ak-0096.md](../work/ak-0096.md) |
