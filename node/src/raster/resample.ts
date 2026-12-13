@@ -2,7 +2,7 @@
 // Lanczos-3 with its documented Float32 contract. Every function returns a new image.
 import { checkImage, checkPositive, checkSize } from "./checks.js";
 import { clone } from "./pixels.js";
-import type { RgbaImage } from "./rgbaImage.js";
+import { blankImage, type RgbaImage } from "./rgbaImage.js";
 
 // Geometry.c ImagingScaleAffine with fill: source x starts at x offset + 0.5 * x scale and
 // accumulates the scale in double precision, truncated toward zero (negative is outside). Columns
@@ -13,7 +13,7 @@ function scaleAffine(
   height: number,
   source: RgbaImage,
 ): RgbaImage {
-  const out = { data: new Uint8Array(width * height * 4), height, width };
+  const out = blankImage(width, height);
   const columns = new Int32Array(width);
   let xmin = width,
     xmax = 0,
@@ -83,7 +83,7 @@ export function resizeLanczos3(width: number, height: number, source: RgbaImage)
   }
   const across = lanczosPass(source.width, source.height, width, true, premultiplied);
   const down = lanczosPass(width, source.height, height, false, across);
-  const out = { data: new Uint8Array(width * height * 4), height, width };
+  const out = blankImage(width, height);
   for (let i = 0; i < width * height; i++) {
     const a = Math.min(255, Math.max(0, down[i * 4 + 3]));
     const k = a > 0 ? 255 / a : 0;
@@ -233,7 +233,7 @@ export function rotateNearest(angle: number, source: RgbaImage): RgbaImage {
   if (a[1] === 0 && a[3] === 0) {
     return scaleAffine([a[0], a[2], a[4], a[5]], w, h, source);
   }
-  const out = { data: new Uint8Array(w * h * 4), height: h, width: w };
+  const out = blankImage(w, h);
   const write = (x: number, y: number, xin: number, yin: number): void => {
     if (xin >= 0 && xin < w && yin >= 0 && yin < h) {
       const read = (yin * w + xin) * 4;
