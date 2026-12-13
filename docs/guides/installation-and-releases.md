@@ -3,12 +3,14 @@
 ## Try a released build
 
 Use Node 24.22.2 or newer. Choose a version from [GitHub Releases](https://github.com/andornaut/art-kit/releases)
-and download its tarball, `SOURCE_COMMIT` and `SHA256SUMS` into a scratch directory. Run the following
-there, replacing the example version with the one you downloaded.
+and download its tarball, `SOURCE_COMMIT` and `SHA256SUMS` into a scratch directory. Replace the
+example version and source SHA below with the selected version and its full release tag commit SHA.
 
 ```sh
 version=0.37.0
+source_commit=d0989f03709fafab41052176de01e5aea1ae0d8d
 sha256sum -c SHA256SUMS &&
+  test "$(cat SOURCE_COMMIT)" = "$source_commit" &&
   npm install "./art-kit-$version.tgz" pngjs@7.0.0 @jsquash/webp@1.5.0 &&
   node --input-type=module -e 'import { Grid } from "@andornaut/art-kit/build/grid"; console.log(typeof Grid)'
 ```
