@@ -228,7 +228,7 @@ export async function buildCommand(
     log(
       usage ??
         (validation
-          ? "Usage: [--check] [SET...] | --validate | --regenerate | --regenerate-all"
+          ? "Usage: [--check] [SET...] | --validate | --plan | --regenerate | --regenerate-all"
           : "Usage: [--check] [SET...]"),
     );
     return 0;
@@ -238,7 +238,12 @@ export async function buildCommand(
   try {
     checkSets(options, options.sets);
     const mode = argv[0];
-    if (mode === "--validate" || mode === "--regenerate" || mode === "--regenerate-all") {
+    if (
+      mode === "--validate" ||
+      mode === "--plan" ||
+      mode === "--regenerate" ||
+      mode === "--regenerate-all"
+    ) {
       if (!validation || !check) {
         throw new UsageError(`unknown option ${mode}`);
       }

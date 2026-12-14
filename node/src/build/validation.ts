@@ -334,7 +334,7 @@ function affectedSets(
   }
 }
 
-export type ValidationMode = "--validate" | "--regenerate" | "--regenerate-all";
+export type ValidationMode = "--validate" | "--plan" | "--regenerate" | "--regenerate-all";
 
 export async function validateOrRegenerate(
   validation: BuildValidation,
@@ -370,7 +370,27 @@ export async function validateOrRegenerate(
         outputs.add(path);
       }
     }
-    order = affectedSets(config, modifiedSets, inputs, sorted(outputs));
+    const changedOutputs = sorted(outputs);
+    order = affectedSets(config, modifiedSets, inputs, changedOutputs);
+    if (mode === "--plan") {
+      const selected = new Set(order);
+      const expectedOutputs = sorted(
+        [...config.writers]
+          .filter(([, owners]) => owners.some((owner) => selected.has(owner)))
+          .map(([path]) => path),
+      );
+      log(
+        JSON.stringify({
+          changedInputs: inputs,
+          changedOutputs,
+          changedSets: modifiedSets,
+          expectedOutputs,
+          producersLaunched: 0,
+          sets: order,
+        }),
+      );
+      return;
+    }
     if (!order.length) {
       log(`Art validation passed (${before.inputs.size} inputs, ${before.outputs.size} outputs)`);
       return;

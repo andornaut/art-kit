@@ -59,6 +59,11 @@ Use `--validate` in routine gates that ship committed art. The command hashes de
 and shipped files, compares them with the committed receipt, and exits 1 when the evidence is
 stale. It reports affected sets in build order and never runs producers.
 
+Use `--plan` to print JSON with `changedInputs`, `changedOutputs`, `changedSets`,
+`expectedOutputs`, `producersLaunched` (always zero) and ordered `sets`. It exits 0 when
+it can compute a plan, including a clean plan with empty lists. It exits 1 when the
+declarations or receipt cannot support scoped regeneration.
+
 - Add `validation: { manifest, inputPaths }` to the existing build command. Choose independent
   source roots in `inputPaths` and shipped roots in `check.paths` so the checker can catch
   files missing from the ownership table. Put the receipt outside both sets of roots.

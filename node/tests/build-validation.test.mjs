@@ -314,3 +314,23 @@ test("a producer that skips a stale output fails and preserves the prior files a
   assert.equal(await file("output/card.txt"), "caption");
   assert.deepEqual(await receipt(), before);
 });
+
+test("the JSON plan reports an input change and downstream outputs without launching producers", async (t) => {
+  const { run, seal } = await fixture(t);
+  const before = await seal();
+  const clean = JSON.parse(await run("--plan", 0));
+  assert.deepEqual(clean.sets, []);
+  assert.deepEqual(clean.expectedOutputs, []);
+  await writeFile("inputs/ground.txt", "stone");
+
+  assert.deepEqual(JSON.parse(await run("--plan", 0)), {
+    changedInputs: ["inputs/ground.txt"],
+    changedOutputs: [],
+    changedSets: [],
+    expectedOutputs: ["output/sheet.txt", "output/terrain.txt"],
+    producersLaunched: 0,
+    sets: ["tiles", "atlas"],
+  });
+  assert.equal(await file("output/terrain.txt"), "ground");
+  assert.deepEqual(await receipt(), before);
+});
