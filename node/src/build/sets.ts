@@ -9,6 +9,15 @@ export interface BuildSet {
   readonly needsOutputs?: Readonly<Record<string, readonly string[]>>;
   /** Source files and directories read by this set, for committed-art validation. */
   readonly inputs?: readonly string[];
+  /**
+   * Live semantic input for committed-art validation. Read the declared source files or
+   * directories and return a deterministic key without writing files or running producers.
+   * An independent raw claim in inputs or sharedInputs still matches the same paths by bytes.
+   */
+  readonly derivedInput?: {
+    readonly paths: readonly string[];
+    readonly read: () => string | Promise<string>;
+  };
   /** Files and directories this set writes, for a check with `outputs: true`. */
   readonly outputs?: readonly string[];
 }

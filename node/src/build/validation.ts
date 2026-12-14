@@ -23,12 +23,16 @@ type Fingerprints = ReadonlyMap<string, string>;
 interface Receipt {
   readonly schema: 1;
   readonly contract: string;
+  readonly derivedInputs: Fingerprints;
+  /** All scanned source bytes, including paths claimed only by a projection. */
   readonly inputs: Fingerprints;
   readonly outputs: Fingerprints;
   readonly sets: Fingerprints;
 }
 
 interface Declarations {
+  readonly derivedPaths: readonly string[];
+  readonly rawClaims: readonly string[];
   readonly sets: BuildSets;
   readonly inputPaths: readonly string[];
   readonly outputPaths: readonly string[];
@@ -63,17 +67,37 @@ function declarations(
 ): Declarations {
   const { inputPaths, manifest, sharedInputs = [], sharedOutputs = {} } = validation;
   const inputClaims = [...sharedInputs];
+  const derivedPaths: string[] = [];
   const writers = new Map<string, string[]>();
   const order = buildOrder(sets);
   if (!order.length || !inputPaths.length || !outputPaths.length) {
     throw new Error("Art validation requires sets, input paths and output paths");
   }
   for (const name of order) {
-    const { inputs, outputs } = sets[name];
+    const { derivedInput, inputs, outputs } = sets[name];
     if (!inputs || !outputs?.length) {
       throw new Error(`Art validation set ${name} must declare inputs and output files`);
     }
     inputClaims.push(...inputs);
+    if (derivedInput !== undefined) {
+      const { paths, read } = derivedInput ?? {};
+      if (
+        !Array.isArray(paths) ||
+        !paths.length ||
+        [...paths].some((path) => typeof path !== "string") ||
+        new Set(paths).size !== paths.length ||
+        typeof read !== "function"
+      ) {
+        throw new Error(`Invalid derived art input for set ${name}`);
+      }
+      for (const path of paths) {
+        checkFingerprintPath(path);
+        if (covered(path, outputPaths) || outputPaths.some((output) => within(output, path))) {
+          throw new Error(`Derived art input ${path} for set ${name} overlaps output scan paths`);
+        }
+        derivedPaths.push(path);
+      }
+    }
     for (const output of outputs) {
       const owners = writers.get(output) ?? [];
       if (owners.includes(name)) {
@@ -94,7 +118,7 @@ function declarations(
   if (covered(manifest, [...inputPaths, ...outputPaths])) {
     throw new Error("Art validation manifest must be outside input and output scan paths");
   }
-  for (const input of inputClaims) {
+  for (const input of [...inputClaims, ...derivedPaths]) {
     if (!covered(input, inputPaths)) {
       throw new Error(`Input ${input} is outside input scan paths`);
     }
@@ -139,12 +163,17 @@ function declarations(
   const graph = order.map((name) => [name, sorted(sets[name].needs ?? [])]);
   const setContracts = new Map(
     sorted(order).map((name) => {
-      const { inputs = [], needsOutputs = {}, outputs = [] } = sets[name];
+      const { derivedInput, inputs = [], needsOutputs = {}, outputs = [] } = sets[name];
       const watches = sorted(Object.keys(needsOutputs)).map((upstream) => [
         upstream,
         sorted(needsOutputs[upstream]),
       ]);
-      const signature = [sorted(inputs), sorted(outputs), ...(watches.length ? [watches] : [])];
+      const signature = [
+        sorted(inputs),
+        sorted(outputs),
+        ...(watches.length ? [watches] : []),
+        ...(derivedInput ? [{ derivedPaths: sorted(derivedInput.paths) }] : []),
+      ];
       return [name, digest(JSON.stringify(signature))];
     }),
   );
@@ -160,8 +189,10 @@ function declarations(
   );
   return {
     contract,
+    derivedPaths,
     inputPaths,
     outputPaths,
+    rawClaims: [...sharedInputs, ...Object.values(sets).flatMap((set) => set.inputs ?? [])],
     setContracts,
     sets,
     sharedInputs,
@@ -175,14 +206,17 @@ function changedPaths(before: Fingerprints, after: Fingerprints): string[] {
   return sorted([...added, ...changed, ...removed]);
 }
 
-async function capture(root: string, config: Declarations): Promise<Receipt> {
+async function captureFiles(
+  root: string,
+  config: Declarations,
+): Promise<Omit<Receipt, "derivedInputs">> {
   const {
     contract,
+    derivedPaths,
     inputPaths,
     outputPaths,
+    rawClaims,
     setContracts,
-    sets,
-    sharedInputs,
     staticPaths,
     writers,
   } = config;
@@ -190,7 +224,7 @@ async function capture(root: string, config: Declarations): Promise<Receipt> {
     fingerprintFiles(root, inputPaths),
     fingerprintFiles(root, outputPaths, true),
   ]);
-  const claims = [...sharedInputs, ...Object.values(sets).flatMap((set) => set.inputs ?? [])];
+  const claims = [...rawClaims, ...derivedPaths];
   const inputFiles = [...inputs.keys()];
   const outputFiles = [...outputs.keys()];
   for (const input of inputFiles) {
@@ -230,6 +264,28 @@ async function capture(root: string, config: Declarations): Promise<Receipt> {
     }
   }
   return { contract, inputs, outputs, schema: 1, sets: setContracts };
+}
+
+async function captureDerivedInputs(sets: BuildSets): Promise<Fingerprints> {
+  const fingerprints = new Map<string, string>();
+  for (const name of sorted(Object.keys(sets))) {
+    const { derivedInput } = sets[name];
+    if (derivedInput === undefined) {
+      continue;
+    }
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      const key = await derivedInput.read();
+      if (typeof key !== "string") {
+        throw new TypeError("read() must return a string");
+      }
+      fingerprints.set(name, digest(JSON.stringify(key)));
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      throw new Error(`Cannot read derived art input for set ${name}: ${detail}`, { cause: error });
+    }
+  }
+  return fingerprints;
 }
 
 function hexDigest(value: unknown): value is string {
@@ -277,6 +333,8 @@ async function readReceipt(root: string, manifest: string): Promise<Receipt | un
   }
   return {
     contract: data.contract,
+    derivedInputs:
+      "derivedInputs" in data ? parseFingerprints(data.derivedInputs, "sets") : new Map(),
     inputs: parseFingerprints(data.inputs),
     outputs: parseFingerprints(data.outputs),
     schema: 1,
@@ -289,9 +347,10 @@ async function writeReceipt(root: string, manifest: string, value: Receipt): Pro
   const temp = await mkdtemp(join(dirname(file), ".art-validation-"));
   try {
     const staged = join(temp, "manifest.json");
-    const { contract, inputs, outputs, schema, sets } = value;
+    const { contract, derivedInputs, inputs, outputs, schema, sets } = value;
     const serializable = {
       contract,
+      ...(derivedInputs.size && { derivedInputs: Object.fromEntries(derivedInputs) }),
       inputs: Object.fromEntries(inputs),
       outputs: Object.fromEntries(outputs),
       schema,
@@ -390,8 +449,8 @@ async function regenerateConditional(
   config: Declarations,
   order: readonly string[],
   conditional: readonly string[],
-  before: Receipt,
-  recorded: Receipt,
+  beforeOutputs: Fingerprints,
+  recordedOutputs: Fingerprints,
   build: (order: readonly string[]) => Promise<unknown>,
   seal: (built: ReadonlySet<string>, unchanged: ReadonlySet<string>) => Promise<void>,
 ): Promise<number> {
@@ -409,10 +468,10 @@ async function regenerateConditional(
           const current = await fingerprintFiles(root, watchedPaths, true);
           if (
             watchedPaths.every((path) => {
-              const prior = before.outputs.get(path);
+              const prior = beforeOutputs.get(path);
               return (
                 prior !== undefined &&
-                prior === recorded.outputs.get(path) &&
+                prior === recordedOutputs.get(path) &&
                 prior === current.get(path)
               );
             })
@@ -482,7 +541,8 @@ async function runValidation(
   log: (line: string) => void,
   build: (selected: readonly string[]) => Promise<unknown>,
 ): Promise<void> {
-  const before = await capture(root, config);
+  const before = await captureFiles(root, config);
+  const derivedBefore = await captureDerivedInputs(config.sets);
 
   let order: readonly string[];
   let conditional: readonly string[] = [];
@@ -494,7 +554,10 @@ async function runValidation(
     if (!recorded || recorded.contract !== config.contract) {
       throw new Error("Art declarations lack matching evidence; review and use --regenerate-all");
     }
-    const inputs = changedPaths(recorded.inputs, before.inputs);
+    const inputs = changedPaths(recorded.inputs, before.inputs).filter(
+      (path) => !covered(path, config.derivedPaths) || covered(path, config.rawClaims),
+    );
+    const changedDerivedInputs = changedPaths(recorded.derivedInputs, derivedBefore);
     const outputs = new Set(changedPaths(recorded.outputs, before.outputs));
     const modifiedSets = changedPaths(recorded.sets, before.sets);
     for (const path of config.writers.keys()) {
@@ -503,7 +566,12 @@ async function runValidation(
       }
     }
     const changedOutputs = sorted(outputs);
-    const direct = directlyAffectedSets(config, modifiedSets, inputs, changedOutputs);
+    const direct = directlyAffectedSets(
+      config,
+      [...modifiedSets, ...changedDerivedInputs],
+      inputs,
+      changedOutputs,
+    );
     order = affectedOrder(config, direct);
     conditional = conditionalSets(config, order, direct);
     if (mode === "--plan") {
@@ -515,6 +583,7 @@ async function runValidation(
       );
       log(
         JSON.stringify({
+          ...(changedDerivedInputs.length && { changedDerivedInputs }),
           changedInputs: inputs,
           changedOutputs,
           changedSets: modifiedSets,
@@ -537,9 +606,17 @@ async function runValidation(
   }
 
   async function seal(built: ReadonlySet<string>, unchanged?: ReadonlySet<string>): Promise<void> {
-    const after = await capture(root, config);
+    // Take the closing byte snapshot after readers finish so their reads are bracketed too.
+    const derivedInputs = await captureDerivedInputs(config.sets);
+    const after = await captureFiles(root, config);
     if (changedPaths(before.inputs, after.inputs).length) {
       throw new Error("Art inputs changed during regeneration");
+    }
+    const changedDerivedInputs = changedPaths(derivedBefore, derivedInputs);
+    if (changedDerivedInputs.length) {
+      throw new Error(
+        `Derived art inputs changed during regeneration: ${changedDerivedInputs.join(", ")}`,
+      );
     }
     for (const path of config.writers.keys()) {
       if (!after.outputs.has(path)) {
@@ -556,7 +633,7 @@ async function runValidation(
         throw new Error(`Regeneration changed output outside the selected sets: ${path}`);
       }
     }
-    await writeReceipt(root, manifest, after);
+    await writeReceipt(root, manifest, { ...after, derivedInputs });
   }
 
   if (recorded && conditional.length) {
@@ -566,8 +643,8 @@ async function runValidation(
       config,
       order,
       conditional,
-      before,
-      recorded,
+      before.outputs,
+      recorded.outputs,
       build,
       seal,
     );
