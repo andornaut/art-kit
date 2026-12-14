@@ -17,3 +17,4 @@ Reference: [Builds](../reference/build-runner.md#builds).
 | ak-0021 | Add build self-checks, nodeBuild, --help and an index check mode | [ak-0021.md](../work/ak-0021.md) |
 | ak-0038 | Declare build outputs and fail on unclaimed files                | [ak-0038.md](../work/ak-0038.md) |
 | ak-0049 | Remove Git-index checks from art builds                          | [ak-0049.md](../work/ak-0049.md) |
+| ak-0098 | Validate committed art without a routine rebuild                 | [ak-0098.md](../work/ak-0098.md) |
