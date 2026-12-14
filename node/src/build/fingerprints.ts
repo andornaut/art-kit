@@ -77,7 +77,9 @@ export async function fingerprintFiles(
       // eslint-disable-next-line no-await-in-loop
       await scan(path);
     } catch (error) {
-      if (!allowMissing || (error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      if (!allowMissing || (error as NodeJS.ErrnoException).code !== "ENOENT") {
+        throw error;
+      }
     }
   }
 

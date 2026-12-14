@@ -7,7 +7,9 @@ The `--check` flag compares a snapshot of the check paths before and after the r
 With `outputs: true`, the check also fails on any file under the check paths that no set's
 `outputs` or `check.static` claims. The check never deletes files.
 
-Reference: [Builds](../reference/build-runner.md#builds).
+Use committed art validation in routine gates and regenerate affected build sets when their
+inputs change. The committed receipt ties the source inventory to the shipped files.
+[Build runner reference](../reference/build-runner.md#committed-art-validation).
 
 ## Work items
 

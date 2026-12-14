@@ -239,8 +239,12 @@ export async function buildCommand(
     checkSets(options, options.sets);
     const mode = argv[0];
     if (mode === "--validate" || mode === "--regenerate" || mode === "--regenerate-all") {
-      if (!validation || !check) throw new UsageError(`unknown option ${mode}`);
-      if (argv.length !== 1) throw new UsageError(`${mode} takes no set arguments`);
+      if (!validation || !check) {
+        throw new UsageError(`unknown option ${mode}`);
+      }
+      if (argv.length !== 1) {
+        throw new UsageError(`${mode} takes no set arguments`);
+      }
       try {
         await validateOrRegenerate(
           validation,

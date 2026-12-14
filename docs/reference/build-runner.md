@@ -52,3 +52,25 @@ process.exitCode = await buildCommand(
   process.argv.slice(2),
 );
 ```
+
+### Committed art validation
+
+Use `--validate` in routine gates that ship committed art. The command hashes declared inputs
+and shipped files, compares them with the committed receipt, and exits 1 when the evidence is
+stale. It reports affected sets in build order and never runs producers.
+
+- Add `validation: { manifest, inputPaths }` to the existing build command. Choose independent
+  source roots in `inputPaths` and shipped roots in `check.paths` so the checker can catch
+  files missing from the ownership table. Put the receipt outside both sets of roots.
+- Declare each group's source files or directories in `inputs` and exact generated files in
+  `outputs`. Include producer code and data it reads. Use `sharedInputs` for inputs that affect
+  every group and `check.static` for shipped files maintained by hand.
+- Use `needs` for downstream dependencies. A changed group's downstream groups also rebuild.
+  For a generated file with multiple writers, list its complete set of writers in
+  `sharedOutputs`. Those writers regenerate together in build order.
+- Use `--regenerate` to rebuild the affected groups and update the receipt. Use
+  `--regenerate-all` for the first receipt or after reviewing a change that affects the whole
+  contract. The selected files must be recreated by their producers. Commit the receipt with
+  the corresponding source and generated files.
+
+Keep `--check` for a deliberate deterministic rebuild of selected sets or the whole tree.

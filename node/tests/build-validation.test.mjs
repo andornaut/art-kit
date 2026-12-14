@@ -170,7 +170,7 @@ test("a change to a shared input selects every producer", async (t) => {
   await run("--validate", 0);
 });
 
-test("a shared output selects all its writers when that output is modified", async (t) => {
+test("a shared output selects all its writers when an input or the shared file changes", async (t) => {
   const { options, run, seal } = await fixture(t);
   const shared = "output/shared.json";
   const owners = ["atlas", "preview"];
@@ -181,16 +181,17 @@ test("a shared output selects all its writers when that output is modified", asy
     set.outputs.push(shared);
     set.build = async () => {
       await build();
-      await writeFile(shared, "{}\n");
+      const prior = owner === "atlas" ? "" : await file(shared);
+      await writeFile(shared, `${prior}${owner}\n`);
     };
   }
   const before = await seal();
   await run("--validate", 0);
 
   await writeFile("inputs/colours.txt", "blue");
-  assertAffected(await run("--validate", 1), ["atlas"]);
+  assertAffected(await run("--validate", 1), owners);
   assert.deepEqual(await receipt(), before);
-  await run("--regenerate", 0, ["atlas"]);
+  await run("--regenerate", 0, owners);
   assert.equal(await file("output/sheet.txt"), "ground blue");
   await run("--validate", 0);
 
@@ -198,7 +199,7 @@ test("a shared output selects all its writers when that output is modified", asy
   assertAffected(await run("--validate", 1), owners);
   assert.equal(await file(shared), '{"changed":true}\n');
   await run("--regenerate", 0, owners);
-  assert.equal(await file(shared), "{}\n");
+  assert.equal(await file(shared), "atlas\npreview\n");
   await run("--validate", 0);
 });
 
@@ -287,4 +288,29 @@ test("existing outputs cannot be adopted without a valid receipt", async (t) => 
   assert.deepEqual(await receipt(), corrupt);
   await run("--regenerate-all", 0, allSets);
   await run("--validate", 0);
+});
+
+test("a new output declaration rebuilds only its owning group", async (t) => {
+  const { options, run, seal } = await fixture(t);
+  await seal();
+  const { build, outputs } = options.sets.preview;
+  outputs.push("output/caption.txt");
+  options.sets.preview.build = async () => {
+    await build();
+    await writeFile("output/caption.txt", "caption footprint");
+  };
+  assertAffected(await run("--validate", 1), ["preview"]);
+  await run("--regenerate", 0, ["preview"]);
+  assert.equal(await file("output/caption.txt"), "caption footprint");
+  await run("--validate", 0);
+});
+
+test("a producer that skips a stale output fails and preserves the prior files and receipt", async (t) => {
+  const { options, run, seal } = await fixture(t);
+  const before = await seal();
+  await writeFile("inputs/caption.txt", "changed caption");
+  options.sets.preview.build = async () => {};
+  assert.match(await run("--regenerate", 1), /Missing generated art output output\/card\.txt/);
+  assert.equal(await file("output/card.txt"), "caption");
+  assert.deepEqual(await receipt(), before);
 });
