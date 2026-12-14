@@ -334,3 +334,28 @@ test("the JSON plan reports an input change and downstream outputs without launc
   assert.equal(await file("output/terrain.txt"), "ground");
   assert.deepEqual(await receipt(), before);
 });
+
+test("a second regeneration cannot change outputs while a producer is running", async (t) => {
+  const { options, run, seal } = await fixture(t);
+  await seal();
+  await writeFile("inputs/caption.txt", "changed caption");
+
+  const entered = Promise.withResolvers();
+  const finish = Promise.withResolvers();
+  const build = options.sets.preview.build;
+  options.sets.preview.build = async () => {
+    entered.resolve();
+    await finish.promise;
+    await build();
+  };
+  const first = buildCommand(options, ["--regenerate"]);
+  try {
+    await Promise.race([entered.promise, first]);
+    assert.match(await run("--regenerate", 1), /already holds fingerprints\.json\.lock/);
+  } finally {
+    finish.resolve();
+    assert.equal(await first, 0);
+  }
+  await run("--validate", 0);
+  assert.equal(await file("output/card.txt"), "changed caption");
+});

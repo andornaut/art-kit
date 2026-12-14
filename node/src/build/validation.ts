@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { lstat, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readFile, rename, rm, rmdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import { checkFingerprintPath, fingerprintFiles } from "./fingerprints.js";
@@ -347,18 +347,49 @@ export async function validateOrRegenerate(
 ): Promise<void> {
   const root = process.cwd();
   const config = declarations(validation, outputPaths, staticPaths, sets);
-  const before = await capture(root, config);
-  // Verify the manifest path even when explicitly replacing its contents.
-  const manifestPaths = await fingerprintFiles(root, [validation.manifest], true);
-  if (manifestPaths.size && !manifestPaths.has(validation.manifest)) {
-    throw new Error(`Art validation manifest must be a file: ${validation.manifest}`);
+  const { manifest } = validation;
+  if (mode === "--validate" || mode === "--plan") {
+    await runValidation(root, manifest, config, mode, log, build);
+    return;
   }
+  // Validate the manifest's ancestors before acquiring the lock beside it.
+  await verifyReceiptPath(root, manifest);
+  const lock = join(root, `${manifest}.lock`);
+  await mkdir(lock).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "EEXIST") {
+      throw new Error(`Art regeneration already holds ${manifest}.lock`, { cause: error });
+    }
+    throw error;
+  });
+  try {
+    await runValidation(root, manifest, config, mode, log, build);
+  } finally {
+    await rmdir(lock);
+  }
+}
+
+async function verifyReceiptPath(root: string, manifest: string): Promise<void> {
+  const paths = await fingerprintFiles(root, [manifest], true);
+  if (paths.size && !paths.has(manifest)) {
+    throw new Error(`Art validation manifest must be a file: ${manifest}`);
+  }
+}
+
+async function runValidation(
+  root: string,
+  manifest: string,
+  config: Declarations,
+  mode: ValidationMode,
+  log: (line: string) => void,
+  build: (selected: readonly string[]) => Promise<unknown>,
+): Promise<void> {
+  const before = await capture(root, config);
 
   let order: readonly string[];
   if (mode === "--regenerate-all") {
-    order = buildOrder(sets);
+    order = buildOrder(config.sets);
   } else {
-    const recorded = await readReceipt(root, validation.manifest);
+    const recorded = await readReceipt(root, manifest);
     if (!recorded || recorded.contract !== config.contract) {
       throw new Error("Art declarations lack matching evidence; review and use --regenerate-all");
     }
@@ -405,7 +436,7 @@ export async function validateOrRegenerate(
   const replacements = [...config.writers]
     .filter(([, owners]) => owners.every((owner) => built.has(owner)))
     .map(([path]) => path);
-  await withFreshOutputs(root, validation.manifest, replacements, async () => {
+  await withFreshOutputs(root, manifest, replacements, async () => {
     await build(order);
     const after = await capture(root, config);
     if (changedPaths(before.inputs, after.inputs).length) {
@@ -421,7 +452,7 @@ export async function validateOrRegenerate(
         throw new Error(`Regeneration changed output outside the selected sets: ${path}`);
       }
     }
-    await writeReceipt(root, validation.manifest, after);
+    await writeReceipt(root, manifest, after);
   });
   log(`Recorded art fingerprints for ${order.length} rebuilt sets`);
 }
