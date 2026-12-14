@@ -3,7 +3,7 @@ import { lstat, mkdir, mkdtemp, readFile, rename, rm, rmdir, writeFile } from "n
 import { dirname, join } from "node:path";
 
 import { checkFingerprintPath, fingerprintFiles } from "./fingerprints.js";
-import { withFreshOutputs } from "./outputProof.js";
+import { withFreshOutputs, withOutputTransaction } from "./outputProof.js";
 import { buildOrder, type BuildSets, byCodeUnit } from "./sets.js";
 import { compareSnapshots } from "./snapshot.js";
 
@@ -122,11 +122,30 @@ function declarations(
       throw new Error(`Shared output ${path} is not declared by any set`);
     }
   }
+  for (const name of order) {
+    const { needs = [], needsOutputs = {} } = sets[name];
+    for (const [upstream, paths] of Object.entries(needsOutputs)) {
+      if (!needs.includes(upstream) || !paths.length || new Set(paths).size !== paths.length) {
+        throw new Error(`Invalid watched art outputs for ${name} from ${upstream}`);
+      }
+      for (const path of paths) {
+        checkFingerprintPath(path);
+        if (!writers.get(path)?.includes(upstream)) {
+          throw new Error(`Watched art output ${path} is not written by ${upstream}`);
+        }
+      }
+    }
+  }
   const graph = order.map((name) => [name, sorted(sets[name].needs ?? [])]);
   const setContracts = new Map(
     sorted(order).map((name) => {
-      const { inputs = [], outputs = [] } = sets[name];
-      return [name, digest(JSON.stringify([sorted(inputs), sorted(outputs)]))];
+      const { inputs = [], needsOutputs = {}, outputs = [] } = sets[name];
+      const watches = sorted(Object.keys(needsOutputs)).map((upstream) => [
+        upstream,
+        sorted(needsOutputs[upstream]),
+      ]);
+      const signature = [sorted(inputs), sorted(outputs), ...(watches.length ? [watches] : [])];
+      return [name, digest(JSON.stringify(signature))];
     }),
   );
   const contract = digest(
@@ -280,17 +299,20 @@ async function writeReceipt(root: string, manifest: string, value: Receipt): Pro
     };
     await writeFile(staged, `${JSON.stringify(serializable, null, 2)}\n`);
     await rename(staged, file);
-  } finally {
+  } catch (error) {
     await rm(temp, { force: true, recursive: true });
+    throw error;
   }
+  // Once the rename publishes the receipt, a cleanup failure must never restore old outputs.
+  await rmdir(temp).catch(() => {});
 }
 
-function affectedSets(
+function directlyAffectedSets(
   config: Declarations,
   declarations: readonly string[],
   inputs: readonly string[],
   outputs: readonly string[],
-): readonly string[] {
+): ReadonlySet<string> {
   const selected = new Set(declarations);
   for (const path of inputs) {
     let matched = false;
@@ -315,6 +337,10 @@ function affectedSets(
     }
     owners.forEach((owner) => selected.add(owner));
   }
+  return selected;
+}
+
+function affectedOrder(config: Declarations, selected: ReadonlySet<string>): readonly string[] {
   if (!selected.size) {
     return [];
   }
@@ -332,6 +358,79 @@ function affectedSets(
     }
     order = buildOrder(config.sets, [...needed]);
   }
+}
+
+function conditionalSets(
+  config: Declarations,
+  order: readonly string[],
+  direct: ReadonlySet<string>,
+): readonly string[] {
+  const possible = new Set(order);
+  // A later admission may need an earlier co-writer. Keep that transaction eager.
+  for (const writers of config.writers.values()) {
+    if (writers.length > 1 && writers.some((writer) => possible.has(writer))) {
+      return [];
+    }
+  }
+  const definite = new Set(direct);
+  for (const name of order) {
+    const { needs = [], needsOutputs = {} } = config.sets[name];
+    if (
+      needs.some((upstream) => definite.has(upstream) && !Object.hasOwn(needsOutputs, upstream))
+    ) {
+      definite.add(name);
+    }
+  }
+  return order.filter((name) => !definite.has(name));
+}
+
+async function regenerateConditional(
+  root: string,
+  manifest: string,
+  config: Declarations,
+  order: readonly string[],
+  conditional: readonly string[],
+  before: Receipt,
+  recorded: Receipt,
+  build: (order: readonly string[]) => Promise<unknown>,
+  seal: (built: ReadonlySet<string>, unchanged: ReadonlySet<string>) => Promise<void>,
+): Promise<number> {
+  const delayed = new Set(conditional);
+  const built = new Set<string>();
+  const unchanged = new Set<string>();
+  await withOutputTransaction(root, manifest, async (prepare) => {
+    for (const name of order) {
+      if (delayed.has(name)) {
+        const { needs = [], needsOutputs = {} } = config.sets[name];
+        const runningNeeds = needs.filter((need) => built.has(need));
+        if (runningNeeds.every((need) => Object.hasOwn(needsOutputs, need))) {
+          const watchedPaths = runningNeeds.flatMap((need) => needsOutputs[need]);
+          // eslint-disable-next-line no-await-in-loop
+          const current = await fingerprintFiles(root, watchedPaths, true);
+          if (
+            watchedPaths.every((path) => {
+              const prior = before.outputs.get(path);
+              return (
+                prior !== undefined &&
+                prior === recorded.outputs.get(path) &&
+                prior === current.get(path)
+              );
+            })
+          ) {
+            watchedPaths.forEach((path) => unchanged.add(path));
+            continue;
+          }
+        }
+      }
+      // eslint-disable-next-line no-await-in-loop
+      await prepare(config.sets[name].outputs ?? []);
+      // eslint-disable-next-line no-await-in-loop
+      await build([name]);
+      built.add(name);
+    }
+    await seal(built, unchanged);
+  });
+  return built.size;
 }
 
 export type ValidationMode = "--validate" | "--plan" | "--regenerate" | "--regenerate-all";
@@ -386,10 +485,12 @@ async function runValidation(
   const before = await capture(root, config);
 
   let order: readonly string[];
+  let conditional: readonly string[] = [];
+  let recorded: Receipt | undefined;
   if (mode === "--regenerate-all") {
     order = buildOrder(config.sets);
   } else {
-    const recorded = await readReceipt(root, manifest);
+    recorded = await readReceipt(root, manifest);
     if (!recorded || recorded.contract !== config.contract) {
       throw new Error("Art declarations lack matching evidence; review and use --regenerate-all");
     }
@@ -402,7 +503,9 @@ async function runValidation(
       }
     }
     const changedOutputs = sorted(outputs);
-    order = affectedSets(config, modifiedSets, inputs, changedOutputs);
+    const direct = directlyAffectedSets(config, modifiedSets, inputs, changedOutputs);
+    order = affectedOrder(config, direct);
+    conditional = conditionalSets(config, order, direct);
     if (mode === "--plan") {
       const selected = new Set(order);
       const expectedOutputs = sorted(
@@ -415,6 +518,7 @@ async function runValidation(
           changedInputs: inputs,
           changedOutputs,
           changedSets: modifiedSets,
+          ...(conditional.length && { conditionalSets: conditional }),
           expectedOutputs,
           producersLaunched: 0,
           sets: order,
@@ -432,12 +536,7 @@ async function runValidation(
     }
   }
 
-  const built = new Set(order);
-  const replacements = [...config.writers]
-    .filter(([, owners]) => owners.every((owner) => built.has(owner)))
-    .map(([path]) => path);
-  await withFreshOutputs(root, manifest, replacements, async () => {
-    await build(order);
+  async function seal(built: ReadonlySet<string>, unchanged?: ReadonlySet<string>): Promise<void> {
     const after = await capture(root, config);
     if (changedPaths(before.inputs, after.inputs).length) {
       throw new Error("Art inputs changed during regeneration");
@@ -448,11 +547,41 @@ async function runValidation(
       }
     }
     for (const path of changedPaths(before.outputs, after.outputs)) {
+      if (unchanged?.has(path)) {
+        throw new Error(
+          `Regeneration changed a watched art output after its consumer was skipped: ${path}`,
+        );
+      }
       if (!config.writers.get(path)?.some((set) => built.has(set))) {
         throw new Error(`Regeneration changed output outside the selected sets: ${path}`);
       }
     }
     await writeReceipt(root, manifest, after);
+  }
+
+  if (recorded && conditional.length) {
+    const count = await regenerateConditional(
+      root,
+      manifest,
+      config,
+      order,
+      conditional,
+      before,
+      recorded,
+      build,
+      seal,
+    );
+    log(`Recorded art fingerprints for ${count} rebuilt sets`);
+    return;
+  }
+
+  const built = new Set(order);
+  const replacements = [...config.writers]
+    .filter(([, owners]) => owners.every((owner) => built.has(owner)))
+    .map(([path]) => path);
+  await withFreshOutputs(root, manifest, replacements, async () => {
+    await build(order);
+    await seal(built);
   });
-  log(`Recorded art fingerprints for ${order.length} rebuilt sets`);
+  log(`Recorded art fingerprints for ${built.size} rebuilt sets`);
 }

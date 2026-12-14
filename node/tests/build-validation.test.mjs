@@ -359,3 +359,114 @@ test("a second regeneration cannot change outputs while a producer is running", 
   await run("--validate", 0);
   assert.equal(await file("output/card.txt"), "changed caption");
 });
+
+test("watched dependencies skip untouched consumers and rebuild when exports differ", async (t) => {
+  const { options, run, seal } = await fixture(t);
+  options.sets.atlas.needsOutputs = { tiles: ["output/terrain.txt"] };
+  options.sets.preview.needs = ["atlas"];
+  options.sets.tiles.inputs.push("inputs/extra.txt");
+  options.sets.tiles.outputs.push("output/extra.txt");
+  const build = options.sets.tiles.build;
+  options.sets.tiles.build = async () => {
+    await build();
+    await writeFile("output/extra.txt", await file("inputs/extra.txt"));
+  };
+  await writeFile("inputs/extra.txt", "first");
+  const recorded = await seal();
+  await utimes("output/sheet.txt", stamped, stamped);
+  await writeFile("inputs/extra.txt", "second");
+
+  const plan = JSON.parse(await run("--plan", 0));
+  assert.deepEqual(plan.sets, allSets);
+  assert.deepEqual(plan.conditionalSets, ["atlas", "preview"]);
+  await run("--validate", 1);
+  assert.deepEqual(await receipt(), recorded);
+  await run("--regenerate", 0, ["tiles"]);
+  assert.equal(await file("output/extra.txt"), "second");
+  assert.equal((await stat("output/sheet.txt")).mtimeMs, stamped.getTime());
+  await run("--validate", 0);
+
+  await rm("output/terrain.txt");
+  await run("--regenerate", 0, allSets);
+  await writeFile("inputs/ground.txt", "stone");
+  await run("--regenerate", 0, allSets);
+  assert.equal(await file("output/sheet.txt"), "stone green");
+});
+
+test("watched dependency rejects invalid paths before starting a producer", async (t) => {
+  const { options, run } = await fixture(t);
+  options.sets.atlas.needsOutputs = { tiles: ["output/card.txt"] };
+  assert.match(await run("--regenerate-all", 1), /is not written by tiles/);
+});
+
+test("a later conditional failure restores earlier outputs and the old receipt", async (t) => {
+  const { options, run, seal } = await fixture(t);
+  options.sets.atlas.needsOutputs = { tiles: ["output/terrain.txt"] };
+  const before = await seal();
+  const build = options.sets.atlas.build;
+  options.sets.atlas.build = async () => {
+    await build();
+    throw new Error("producer failed");
+  };
+  await writeFile("inputs/ground.txt", "stone");
+  assert.match(await run("--regenerate", 1, ["tiles", "atlas"]), /producer failed/);
+  assert.equal(await file("output/terrain.txt"), "ground");
+  assert.equal(await file("output/sheet.txt"), "ground green");
+  assert.deepEqual(await receipt(), before);
+});
+
+test("conditional admission retains eager execution for a possible shared writer", async (t) => {
+  const { options, run, seal } = await fixture(t);
+  const shared = "output/shared.txt";
+  options.sets.atlas.needsOutputs = { tiles: ["output/terrain.txt"] };
+  options.validation.sharedOutputs = { [shared]: ["atlas", "preview"] };
+  for (const name of ["atlas", "preview"]) {
+    const set = options.sets[name];
+    const build = set.build;
+    set.outputs.push(shared);
+    set.build = async () => {
+      await build();
+      const prior = name === "atlas" ? "" : await file(shared);
+      await writeFile(shared, prior + name);
+    };
+  }
+
+  await seal();
+  const build = options.sets.tiles.build;
+  options.sets.tiles.build = async () => {
+    await build();
+    await writeFile("output/terrain.txt", "ground");
+  };
+  await writeFile("inputs/ground.txt", "changed input, unchanged output");
+  const plan = JSON.parse(await run("--plan", 0));
+  assert.deepEqual(plan.sets, allSets);
+  assert.equal(plan.conditionalSets, undefined);
+  await run("--regenerate", 0, allSets);
+  assert.equal(await file(shared), "atlaspreview");
+});
+
+test("a later write cannot invalidate an unchanged output used to skip a consumer", async (t) => {
+  const { options, run, seal } = await fixture(t);
+  options.sets.atlas.needsOutputs = { tiles: ["output/terrain.txt"] };
+  const before = await seal();
+  const buildTiles = options.sets.tiles.build;
+  options.sets.tiles.build = async () => {
+    await buildTiles();
+    await writeFile("output/terrain.txt", "ground");
+  };
+  const buildPreview = options.sets.preview.build;
+  options.sets.preview.build = async () => {
+    await buildPreview();
+    await writeFile("output/terrain.txt", "invalid after skip");
+  };
+  await writeFile("inputs/ground.txt", "changed input, unchanged output");
+  await writeFile("inputs/caption.txt", "different caption");
+
+  assert.match(
+    await run("--regenerate", 1, ["tiles", "preview"]),
+    /after its consumer was skipped/,
+  );
+  assert.equal(await file("output/terrain.txt"), "ground");
+  assert.equal(await file("output/card.txt"), "caption");
+  assert.deepEqual(await receipt(), before);
+});

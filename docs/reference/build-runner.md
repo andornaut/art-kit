@@ -73,6 +73,12 @@ declarations or receipt cannot support scoped regeneration.
 - Use `needs` for downstream dependencies. A changed group's downstream groups also rebuild.
   For a generated file with multiple writers, list its complete set of writers in
   `sharedOutputs`. Those writers regenerate together in build order.
+- When a downstream group reads only specific files from an upstream group, declare those exact
+  files in `needsOutputs` keyed by the upstream group name. During `--regenerate`, the downstream
+  group can be skipped when those files still match the receipt and have been verified unchanged.
+  This preserves shared-writer order by using the conservative plan whenever possible work
+  includes shared writers. If `--plan` returns `conditionalSets`, those sets are possible
+  successors and will be evaluated during regeneration.
 - Use `--regenerate` to rebuild the affected groups and update the receipt. Use
   `--regenerate-all` for the first receipt or after reviewing a change that affects the whole
   contract. The selected files must be recreated by their producers. Commit the receipt with

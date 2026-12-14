@@ -169,11 +169,15 @@ export async function execute(
   options: BuildOptions,
   selected?: readonly string[],
 ): Promise<BuildResult> {
-  const { check, log = console.log, sets } = options;
+  const { check, sets } = options;
   if (check && "index" in check && check.index === true) {
     throw new RangeError("check.index has been removed");
   }
-  const order = buildOrder(sets, selected);
+  return executeOrder(options, buildOrder(sets, selected));
+}
+
+async function executeOrder(options: BuildOptions, order: readonly string[]): Promise<BuildResult> {
+  const { check, log = console.log, sets } = options;
   const before = check && (await snapshot(check.paths));
   const started = performance.now();
   for (const name of order) {
@@ -258,7 +262,7 @@ export async function buildCommand(
           options.sets,
           mode,
           log,
-          (selected) => execute({ log, sets: options.sets }, selected),
+          (order) => executeOrder({ log, sets: options.sets }, order),
         );
         return 0;
       } catch (caught) {

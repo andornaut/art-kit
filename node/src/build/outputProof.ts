@@ -33,7 +33,7 @@ async function regularFileExists(root: string, path: string): Promise<boolean> {
   return true;
 }
 
-/** Move replacement files aside while the caller produces, verifies and seals fresh outputs. */
+/** Move replacement files aside while a single producer runs and seals its outputs. */
 export async function withFreshOutputs<T>(
   root: string,
   manifest: string,
@@ -43,17 +43,36 @@ export async function withFreshOutputs<T>(
   if (!paths.length) {
     return run();
   }
+  return withOutputTransaction(root, manifest, async (prepare) => {
+    await prepare(paths);
+    return run();
+  });
+}
 
+/** Await each preparation before running its producer. Seal the manifest before returning. */
+export async function withOutputTransaction<T>(
+  root: string,
+  manifest: string,
+  run: (prepare: (paths: readonly string[]) => Promise<void>) => Promise<T>,
+): Promise<T> {
+  type BackupDirectory = Awaited<ReturnType<typeof createBackup>>;
   const checkout = resolve(root);
-  await regularFileExists(checkout, manifest);
-  const directory = await mkdtemp(join(dirname(join(checkout, manifest)), ".art-output-backup-"));
-  const relativeDirectory = posix.join(posix.dirname(manifest), basename(directory));
-  const originalDirectory = await lstat(directory);
-  const tracked: { backedUp: boolean; path: string }[] = [];
-  let started = false;
+  const tracked = new Map<string, BackupDirectory | undefined>();
+  let backup: BackupDirectory | undefined;
+  let pending = Promise.resolve();
+  let accepting = true;
   let result: T;
 
-  async function checkBackupDirectory(): Promise<void> {
+  async function createBackup() {
+    await regularFileExists(checkout, manifest);
+    const directory = await mkdtemp(join(dirname(join(checkout, manifest)), ".art-output-backup-"));
+    const relativeDirectory = posix.join(posix.dirname(manifest), basename(directory));
+    const originalDirectory = await lstat(directory);
+    return { directory, originalDirectory, relativeDirectory };
+  }
+
+  async function checkBackupDirectory(current: BackupDirectory): Promise<void> {
+    const { directory, originalDirectory, relativeDirectory } = current;
     const stat = await statWithin(checkout, relativeDirectory);
     if (
       !stat?.isDirectory() ||
@@ -65,12 +84,15 @@ export async function withFreshOutputs<T>(
   }
 
   async function cleanup(): Promise<void> {
-    await checkBackupDirectory();
-    await rm(directory, { recursive: true });
+    if (backup) {
+      await checkBackupDirectory(backup);
+      await rm(backup.directory, { recursive: true });
+    }
   }
 
-  async function restore(path: string): Promise<void> {
-    await checkBackupDirectory();
+  async function restore(current: BackupDirectory, path: string): Promise<void> {
+    await checkBackupDirectory(current);
+    const { relativeDirectory } = current;
     const backup = `${relativeDirectory}/${path}`;
     if (!(await regularFileExists(checkout, backup))) {
       throw new Error(`Missing art output backup: ${backup}`);
@@ -80,33 +102,65 @@ export async function withFreshOutputs<T>(
     await rename(join(checkout, backup), file);
   }
 
-  try {
-    for (const path of new Set(paths)) {
-      // eslint-disable-next-line no-await-in-loop
-      const backedUp = await regularFileExists(checkout, path);
-      if (backedUp) {
-        const backup = join(directory, path);
-        // eslint-disable-next-line no-await-in-loop
-        await mkdir(dirname(backup), { recursive: true });
-        // eslint-disable-next-line no-await-in-loop
-        await rename(join(checkout, path), backup);
-      }
-      tracked.push({ backedUp, path });
+  async function preparePaths(paths: readonly string[]): Promise<void> {
+    if (paths.length && !tracked.size) {
+      await regularFileExists(checkout, manifest);
     }
-    started = true;
-    result = await run();
-  } catch (cause) {
-    const failures: unknown[] = [];
-    for (const { backedUp, path } of tracked.reverse()) {
-      if (!backedUp && !started) {
-        continue;
+    for (const path of paths) {
+      if (tracked.has(path)) {
+        throw new Error(`Art output already prepared: ${path}`);
       }
+    }
+    for (const path of paths) {
+      let savedIn: BackupDirectory | undefined;
+      // eslint-disable-next-line no-await-in-loop
+      if (await regularFileExists(checkout, path)) {
+        // eslint-disable-next-line no-await-in-loop
+        savedIn = backup ?? (await createBackup());
+        backup ??= savedIn;
+        // eslint-disable-next-line no-await-in-loop
+        await checkBackupDirectory(savedIn);
+        const destination = `${savedIn.relativeDirectory}/${path}`;
+        // eslint-disable-next-line no-await-in-loop
+        if (await statWithin(checkout, destination)) {
+          throw new Error(`Art output backup already exists: ${destination}`);
+        }
+        const file = join(checkout, destination);
+        // eslint-disable-next-line no-await-in-loop
+        await mkdir(dirname(file), { recursive: true });
+        // eslint-disable-next-line no-await-in-loop
+        await rename(join(checkout, path), file);
+      }
+      tracked.set(path, savedIn);
+    }
+  }
+
+  function prepare(paths: readonly string[]): Promise<void> {
+    if (!accepting) {
+      return Promise.reject(new Error("Art output transaction is closed"));
+    }
+    const batch = [...new Set(paths)];
+    pending = pending.then(() => preparePaths(batch));
+    // The transaction observes the queue even if the caller throws before awaiting it.
+    void pending.catch(() => undefined);
+    return pending;
+  }
+
+  try {
+    result = await run(prepare);
+    accepting = false;
+    await pending;
+  } catch (cause) {
+    accepting = false;
+    await pending.catch(() => undefined);
+    const failures: unknown[] = [];
+    for (const [path, savedIn] of [...tracked].reverse()) {
       try {
         // eslint-disable-next-line no-await-in-loop
         const exists = await regularFileExists(checkout, path);
-        if (backedUp) {
+        if (savedIn) {
           // eslint-disable-next-line no-await-in-loop
-          await restore(path);
+          await restore(savedIn, path);
         } else if (exists) {
           // eslint-disable-next-line no-await-in-loop
           await unlink(join(checkout, path));
@@ -124,9 +178,10 @@ export async function withFreshOutputs<T>(
     }
     if (failures.length) {
       const reason = cause instanceof Error ? cause.message : String(cause);
+      const recovery = backup ? ` Check backups at ${backup.directory}` : "";
       throw new AggregateError(
         [cause, ...failures],
-        `${reason}. Art output rollback incomplete. Check backups at ${directory}`,
+        `${reason}. Art output rollback incomplete.${recovery}`,
         { cause },
       );
     }
