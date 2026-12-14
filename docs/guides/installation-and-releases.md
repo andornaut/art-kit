@@ -20,6 +20,14 @@ and commit its lockfile. Install the [optional peers](../reference/package.md#ru
 
 ## Released dependency
 
+### Upgrading to 0.40
+
+- Opt into [committed art validation](../reference/build-runner.md#committed-art-validation)
+  on the existing build command. Commit the initial receipt with the matching source and
+  generated files. The routine `--validate` command runs no producers.
+- Use `--plan` to inspect affected groups and `--regenerate` to rebuild them. Declare
+  `needsOutputs` for a downstream group that consumes a known subset of upstream files.
+
 ### Upgrading to 0.39
 
 - Use `encodeWoff2FromTables(tables)` from `build/woff2` to encode a map of authored TrueType
