@@ -1,0 +1,290 @@
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+
+import { buildCommand } from "@andornaut/art-kit/build/build";
+
+const manifest = "fingerprints.json";
+const allSets = ["tiles", "atlas", "preview"];
+const stamped = new Date("2000-01-01T00:00:00Z");
+
+// Each test file runs in its own process. Restore its CWD before removing the fixture.
+async function fixture(t) {
+  const cwd = process.cwd();
+  const dir = await mkdtemp(join(tmpdir(), "art-kit-build-validation-"));
+  t.after(async () => {
+    process.chdir(cwd);
+    await rm(dir, { recursive: true, force: true });
+  });
+  process.chdir(dir);
+  await mkdir("inputs");
+  await mkdir("output");
+  await writeFile("inputs/ground.txt", "ground");
+  await writeFile("inputs/colours.txt", "green");
+  await writeFile("inputs/caption.txt", "caption");
+  await writeFile("output/LICENSE.txt", "licence");
+
+  const ran = [];
+  const messages = [];
+  const record = (line) => messages.push(line);
+
+  const sets = {
+    tiles: {
+      inputs: ["inputs/ground.txt"],
+      outputs: ["output/terrain.txt"],
+      build: async () => {
+        ran.push("tiles");
+        await writeFile("output/terrain.txt", await readFile("inputs/ground.txt"));
+      },
+    },
+    atlas: {
+      inputs: ["inputs/colours.txt"],
+      outputs: ["output/sheet.txt"],
+      needs: ["tiles"],
+      build: async () => {
+        ran.push("atlas");
+        const terrain = await readFile("output/terrain.txt", "utf8");
+        const colours = await readFile("inputs/colours.txt", "utf8");
+        await writeFile("output/sheet.txt", `${terrain} ${colours}`);
+      },
+    },
+    preview: {
+      inputs: ["inputs/caption.txt"],
+      outputs: ["output/card.txt"],
+      build: async () => {
+        ran.push("preview");
+        await writeFile("output/card.txt", await readFile("inputs/caption.txt"));
+      },
+    },
+  };
+  const options = {
+    sets,
+    check: { paths: ["output"], static: ["output/LICENSE.txt"] },
+    validation: { manifest, inputPaths: ["inputs"] },
+    error: record,
+    log: record,
+  };
+
+  async function run(flag, status, expected = []) {
+    ran.length = 0;
+    messages.length = 0;
+    const actual = await buildCommand(options, [flag]);
+    const report = messages.join("\n");
+    assert.equal(actual, status, `${flag}\n${report}`);
+    assert.deepEqual(ran, expected, `${flag} producer calls\n${report}`);
+    return report;
+  }
+
+  async function seal() {
+    await run("--regenerate-all", 0, allSets);
+    await utimes(manifest, stamped, stamped);
+    return receipt();
+  }
+
+  return { options, run, seal };
+}
+
+async function receipt() {
+  return { bytes: await readFile(manifest), mtime: (await stat(manifest)).mtimeMs };
+}
+
+async function file(path) {
+  return readFile(path, "utf8");
+}
+
+function assertAffected(report, expected) {
+  const names = report.match(/\b(?:tiles|atlas|preview)\b/g) ?? [];
+  assert.deepEqual([...new Set(names)].sort(), [...expected].sort(), report);
+}
+
+test("full regeneration seals all outputs and clean validation and regeneration leave them alone", async (t) => {
+  const { run, seal } = await fixture(t);
+  const before = await seal();
+  assert.equal(await file("output/terrain.txt"), "ground");
+  assert.equal(await file("output/sheet.txt"), "ground green");
+  assert.equal(await file("output/card.txt"), "caption");
+  await utimes("output/card.txt", stamped, stamped);
+  await run("--validate", 0);
+  await run("--regenerate", 0);
+  assert.deepEqual(await receipt(), before);
+  assert.equal((await stat("output/card.txt")).mtimeMs, stamped.getTime());
+  assert.equal(await file("output/LICENSE.txt"), "licence");
+});
+
+test("a changed producer input selects its consumer and downstream sets deterministically", async (t) => {
+  const { run, seal } = await fixture(t);
+  const before = await seal();
+  await writeFile("inputs/ground.txt", "stone");
+  const report = await run("--validate", 1);
+  assertAffected(report, ["tiles", "atlas"]);
+  assert.equal(await run("--validate", 1), report);
+  assert.deepEqual(await receipt(), before);
+  assert.equal(await file("output/terrain.txt"), "ground");
+  assert.equal(await file("output/sheet.txt"), "ground green");
+
+  await run("--regenerate", 0, ["tiles", "atlas"]);
+  assert.equal(await file("output/terrain.txt"), "stone");
+  assert.equal(await file("output/sheet.txt"), "stone green");
+  assert.equal(await file("output/card.txt"), "caption");
+  assert.notDeepEqual((await receipt()).bytes, before.bytes);
+  await run("--validate", 0);
+});
+
+for (const { damage, name, verify } of [
+  {
+    name: "modified",
+    damage: () => writeFile("output/sheet.txt", "tampered"),
+    verify: async () => assert.equal(await file("output/sheet.txt"), "tampered"),
+  },
+  {
+    name: "missing",
+    damage: () => rm("output/sheet.txt"),
+    verify: () => assert.rejects(file("output/sheet.txt"), { code: "ENOENT" }),
+  },
+]) {
+  test(`a ${name} output selects only its writer when the writer has no downstream sets`, async (t) => {
+    const { run, seal } = await fixture(t);
+    const before = await seal();
+    await damage();
+    assertAffected(await run("--validate", 1), ["atlas"]);
+    await verify();
+    assert.deepEqual(await receipt(), before);
+
+    await run("--regenerate", 0, ["atlas"]);
+    assert.equal(await file("output/sheet.txt"), "ground green");
+    await run("--validate", 0);
+  });
+}
+
+test("a change to a shared input selects every producer", async (t) => {
+  const { options, run, seal } = await fixture(t);
+  options.validation.sharedInputs = ["inputs/theme.txt"];
+  await writeFile("inputs/theme.txt", "summer");
+  const before = await seal();
+  await writeFile("inputs/theme.txt", "winter");
+  assertAffected(await run("--validate", 1), allSets);
+  assert.deepEqual(await receipt(), before);
+  await run("--regenerate", 0, allSets);
+  await run("--validate", 0);
+});
+
+test("a shared output selects all its writers when that output is modified", async (t) => {
+  const { options, run, seal } = await fixture(t);
+  const shared = "output/shared.json";
+  const owners = ["atlas", "preview"];
+  options.validation.sharedOutputs = { [shared]: owners };
+  for (const owner of owners) {
+    const set = options.sets[owner];
+    const build = set.build;
+    set.outputs.push(shared);
+    set.build = async () => {
+      await build();
+      await writeFile(shared, "{}\n");
+    };
+  }
+  const before = await seal();
+  await run("--validate", 0);
+
+  await writeFile("inputs/colours.txt", "blue");
+  assertAffected(await run("--validate", 1), ["atlas"]);
+  assert.deepEqual(await receipt(), before);
+  await run("--regenerate", 0, ["atlas"]);
+  assert.equal(await file("output/sheet.txt"), "ground blue");
+  await run("--validate", 0);
+
+  await writeFile(shared, '{"changed":true}\n');
+  assertAffected(await run("--validate", 1), owners);
+  assert.equal(await file(shared), '{"changed":true}\n');
+  await run("--regenerate", 0, owners);
+  assert.equal(await file(shared), "{}\n");
+  await run("--validate", 0);
+});
+
+test("an unclaimed artifact fails validation and cannot be sealed by regeneration", async (t) => {
+  const { run, seal } = await fixture(t);
+  const before = await seal();
+  await writeFile("output/orphan.txt", "orphan");
+  assert.match(await run("--validate", 1), /orphan\.txt/);
+  assert.deepEqual(await receipt(), before);
+  assert.match(await run("--regenerate", 1), /orphan\.txt/);
+  assert.deepEqual(await receipt(), before);
+  assert.equal(await file("output/orphan.txt"), "orphan");
+});
+
+test("a producer that adds an unclaimed artifact cannot seal a new receipt", async (t) => {
+  const { options, run, seal } = await fixture(t);
+  const before = await seal();
+  const build = options.sets.preview.build;
+  options.sets.preview.build = async () => {
+    await build();
+    await writeFile("output/orphan.txt", "orphan");
+  };
+  await writeFile("inputs/caption.txt", "new caption");
+  assert.match(await run("--regenerate", 1, ["preview"]), /orphan\.txt/);
+  assert.deepEqual(await receipt(), before);
+});
+
+for (const { edit, name } of [
+  {
+    name: "an output that escapes the checkout",
+    edit: (options) => options.sets.preview.outputs.push("../escape.txt"),
+  },
+  {
+    name: "a directory declared as a generated file",
+    edit: async (options) => {
+      await mkdir("output/folder");
+      options.sets.preview.outputs.push("output/folder");
+    },
+  },
+  {
+    name: "an exact output overlap without a shared-output declaration",
+    edit: (options) => options.sets.preview.outputs.push("output/sheet.txt"),
+  },
+  {
+    name: "a shared-output declaration with the wrong writers",
+    edit: (options) => {
+      options.sets.preview.outputs.push("output/sheet.txt");
+      options.validation.sharedOutputs = { "output/sheet.txt": ["atlas", "tiles"] };
+    },
+  },
+]) {
+  test(`full regeneration rejects ${name} and leaves the receipt alone`, async (t) => {
+    const { options, run, seal } = await fixture(t);
+    const before = await seal();
+    await edit(options);
+    await run("--validate", 1);
+    await run("--regenerate-all", 1);
+    assert.deepEqual(await receipt(), before);
+  });
+}
+
+test("changed declarations require explicit full regeneration even when output bytes are current", async (t) => {
+  const { options, run, seal } = await fixture(t);
+  const before = await seal();
+  options.sets.preview.needs = ["tiles"];
+  await run("--validate", 1);
+  await run("--regenerate", 1);
+  assert.deepEqual(await receipt(), before);
+  await run("--regenerate-all", 0, allSets);
+  assert.notDeepEqual((await receipt()).bytes, before.bytes);
+  await run("--validate", 0);
+});
+
+test("existing outputs cannot be adopted without a valid receipt", async (t) => {
+  const { run, seal } = await fixture(t);
+  await seal();
+  await rm(manifest);
+  await run("--validate", 1);
+  await run("--regenerate", 1);
+  await assert.rejects(file(manifest), { code: "ENOENT" });
+
+  await writeFile(manifest, "{");
+  const corrupt = await receipt();
+  await run("--validate", 1);
+  await run("--regenerate", 1);
+  assert.deepEqual(await receipt(), corrupt);
+  await run("--regenerate-all", 0, allSets);
+  await run("--validate", 0);
+});
