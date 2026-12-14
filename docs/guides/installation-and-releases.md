@@ -20,6 +20,12 @@ and commit its lockfile. Install the [optional peers](../reference/package.md#ru
 
 ## Released dependency
 
+### Upgrading to 0.41
+
+- Use [derived inputs](../reference/build-runner.md#committed-art-validation) to rebuild a set
+  when an effective value changes. For example, use a font's required code points as its text
+  input. Existing receipts remain readable.
+
 ### Upgrading to 0.40
 
 - Opt into [committed art validation](../reference/build-runner.md#committed-art-validation)
