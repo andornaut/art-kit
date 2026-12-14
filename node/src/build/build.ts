@@ -19,6 +19,7 @@ import {
   snapshot,
   unclaimedFiles,
 } from "./snapshot.js";
+import { type BuildValidation, validateOrRegenerate } from "./validation.js";
 
 export {
   buildOrder,
@@ -29,6 +30,7 @@ export {
   type SetChecks,
 } from "./sets.js";
 export type { Changes } from "./snapshot.js";
+export type { BuildValidation } from "./validation.js";
 
 /** Files and directories to snapshot before and after the rebuild. */
 export interface BuildCheck {
@@ -46,6 +48,7 @@ export interface BuildCheck {
 export interface BuildOptions extends SetChecks {
   readonly sets: BuildSets;
   readonly check?: BuildCheck;
+  readonly validation?: BuildValidation;
   /** Progress lines; defaults to `console.log`. */
   readonly log?: (line: string) => void;
 }
@@ -209,7 +212,8 @@ export async function execute(
 const HELP: ReadonlySet<string> = new Set(["--help", "-h"]);
 
 /**
- * Command line wrapper for `[--check] [SET...]`. A sole `--help` or `-h` prints `usage` (or a
+ * Command line wrapper for `[--check] [SET...]` and optional committed-art validation. A sole
+ * `--help` or `-h` prints `usage` (or a
  * default line) to `log` and returns 0. Otherwise it runs `checkSets`, then the builds, and returns
  * the exit status: 0 on success, 1 when a self-check fails, a build fails, the check finds
  * differences or the build configuration is invalid, and 2 on a usage error (an unknown option or set, or
@@ -219,15 +223,40 @@ export async function buildCommand(
   options: CommandOptions,
   argv: readonly string[],
 ): Promise<number> {
-  const { check, error = console.error, log = console.log, usage } = options;
+  const { check, error = console.error, log = console.log, usage, validation } = options;
   if (argv.length === 1 && HELP.has(argv[0])) {
-    log(usage ?? "Usage: [--check] [SET...]");
+    log(
+      usage ??
+        (validation
+          ? "Usage: [--check] [SET...] | --validate | --regenerate | --regenerate-all"
+          : "Usage: [--check] [SET...]"),
+    );
     return 0;
   }
   const checking = argv[0] === "--check";
   const named = checking ? argv.slice(1) : argv;
   try {
     checkSets(options, options.sets);
+    const mode = argv[0];
+    if (mode === "--validate" || mode === "--regenerate" || mode === "--regenerate-all") {
+      if (!validation || !check) throw new UsageError(`unknown option ${mode}`);
+      if (argv.length !== 1) throw new UsageError(`${mode} takes no set arguments`);
+      try {
+        await validateOrRegenerate(
+          validation,
+          check.paths,
+          check.static ?? [],
+          options.sets,
+          mode,
+          log,
+          (selected) => execute({ log, sets: options.sets }, selected),
+        );
+        return 0;
+      } catch (caught) {
+        error(caught instanceof Error ? caught.message : String(caught));
+        return 1;
+      }
+    }
     const option = named.find((arg) => arg.startsWith("-"));
     if (option !== undefined) {
       throw new UsageError(`unknown option ${option}`);

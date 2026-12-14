@@ -5,6 +5,8 @@ import { join } from "node:path";
 export interface BuildSet {
   readonly build: () => unknown;
   readonly needs?: readonly string[];
+  /** Source files and directories read by this set, for committed-art validation. */
+  readonly inputs?: readonly string[];
   /** Files and directories this set writes, for a check with `outputs: true`. */
   readonly outputs?: readonly string[];
 }

@@ -21,6 +21,7 @@ export function checkFingerprintPath(path: string): void {
 export async function fingerprintFiles(
   root: string,
   paths: readonly string[],
+  allowMissing = false,
 ): Promise<ReadonlyMap<string, string>> {
   for (const path of paths) {
     checkFingerprintPath(path);
@@ -60,20 +61,24 @@ export async function fingerprintFiles(
   }
 
   for (const path of paths) {
-    // Check every ancestor before accessing the leaf so lstat never traverses a symlink.
-    let ancestor = "";
-    for (const part of path.split("/").slice(0, -1)) {
-      ancestor = ancestor === "" ? part : `${ancestor}/${part}`;
-      // eslint-disable-next-line no-await-in-loop
-      const stat = await lstat(join(root, ancestor));
-      if (!stat.isDirectory()) {
-        throw new Error(
-          `Fingerprint path ancestor is not a directory: ${JSON.stringify(ancestor)}`,
-        );
+    try {
+      // Check ancestors before accessing the leaf so lstat never traverses a symlink.
+      let ancestor = "";
+      for (const part of path.split("/").slice(0, -1)) {
+        ancestor = ancestor === "" ? part : `${ancestor}/${part}`;
+        // eslint-disable-next-line no-await-in-loop
+        const stat = await lstat(join(root, ancestor));
+        if (!stat.isDirectory()) {
+          throw new Error(
+            `Fingerprint path ancestor is not a directory: ${JSON.stringify(ancestor)}`,
+          );
+        }
       }
+      // eslint-disable-next-line no-await-in-loop
+      await scan(path);
+    } catch (error) {
+      if (!allowMissing || (error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     }
-    // eslint-disable-next-line no-await-in-loop
-    await scan(path);
   }
 
   return new Map([...fingerprints].sort(([left], [right]) => byCodeUnit(left, right)));

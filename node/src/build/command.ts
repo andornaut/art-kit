@@ -5,6 +5,7 @@ export {
   buildOrder,
   type BuildSet,
   type BuildSets,
+  type BuildValidation,
   type CommandOptions,
   type ModuleCheck,
   type ModuleDirectory,
