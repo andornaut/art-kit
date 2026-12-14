@@ -70,6 +70,13 @@ declarations or receipt cannot support scoped regeneration.
 - Declare each group's source files or directories in `inputs` and exact generated files in
   `outputs`. Include producer code and data it reads. Use `sharedInputs` for inputs that affect
   every group and `check.static` for shipped files maintained by hand.
+- Use `derivedInput: { paths, read }` for a deterministic string derived from source data.
+  Include its paths in the independent input scan. For a font subset, `read` can return the
+  JSON of the sorted required code points. A wording change that preserves the list leaves the
+  font set clean. Keep font files, collector code, producer code and toolchain pins as raw inputs.
+  A separate raw claim on the same path still tracks its bytes. The producer must consume the
+  same value, and it must stay stable during regeneration. The plan reports sets with a changed
+  value in `changedDerivedInputs`.
 - Use `needs` for downstream dependencies. A changed group's downstream groups also rebuild.
   For a generated file with multiple writers, list its complete set of writers in
   `sharedOutputs`. Those writers regenerate together in build order.
