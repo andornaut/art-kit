@@ -45,7 +45,12 @@ async function fixture(t) {
       return activity.read();
     },
   };
-  const activity = { reads: 0, read: glyphKey, afterBuild: async () => {} };
+  const activity = {
+    reads: 0,
+    read: glyphKey,
+    preview: () => readFile("inputs/preview.txt", "utf8"),
+    afterBuild: async () => {},
+  };
   const sets = {
     fonts: {
       derivedInput,
@@ -62,7 +67,7 @@ async function fixture(t) {
       outputs: ["output/preview.txt"],
       build: async () => {
         ran.push("preview");
-        await writeFile("output/preview.txt", await readFile("inputs/preview.txt"));
+        await writeFile("output/preview.txt", await activity.preview());
       },
     },
   };
@@ -87,7 +92,7 @@ async function fixture(t) {
     return result;
   }
 
-  return { activity, derivedInput, plan, run, sets, validation };
+  return { activity, derivedInput, options, plan, run, sets, validation };
 }
 
 test("live glyph membership skips neutral text and selects fonts for a new glyph or raw TTF edit", async (t) => {
@@ -188,6 +193,48 @@ test("a legacy receipt stays valid and can adopt a projection by scoped regenera
   assert.deepEqual(adoption.sets, ["fonts"]);
   await run("--regenerate", 0, ["fonts"]);
   await run("--validate", 0);
+});
+
+test("exact hand-kept derived inputs reseal independently of producer runs", async (t) => {
+  const { activity, options, plan, run, sets, validation } = await fixture(t);
+  const handKept = "output/hand-kept.txt";
+  const notice = "output/notice.txt";
+  await writeFile(handKept, "168x84\nfirst image");
+  await writeFile(notice, "hand-kept notice");
+  options.check.static = [handKept, notice];
+  validation.inputPaths.push(handKept);
+  activity.preview = async () => (await readFile(handKept, "utf8")).split("\n", 1)[0];
+  sets.preview.derivedInput = { paths: [handKept], read: activity.preview };
+
+  await run("--regenerate-all", 0, ["fonts", "preview"]);
+  const initial = await readFile(manifest, "utf8");
+  await writeFile(handKept, "168x84\ndifferent image");
+  const neutral = await plan();
+  assert.deepEqual(neutral.changedOutputs, [handKept]);
+  assert.deepEqual(neutral.sets, []);
+  assert.match(await run("--validate", 1), /stale/);
+  assert.equal(await readFile(manifest, "utf8"), initial);
+  await run("--regenerate", 0);
+  assert.notEqual(await readFile(manifest, "utf8"), initial);
+  assert.equal(await readFile("output/preview.txt", "utf8"), "168x84");
+  await run("--validate", 0);
+
+  await writeFile(handKept, "48x42\nsmaller image");
+  const resized = await plan();
+  assert.deepEqual(resized.changedDerivedInputs, ["preview"]);
+  assert.deepEqual(resized.sets, ["preview"]);
+  await run("--regenerate", 0, ["preview"]);
+  assert.equal(await readFile(handKept, "utf8"), "48x42\nsmaller image");
+  assert.equal(await readFile("output/preview.txt", "utf8"), "48x42");
+  const scoped = await readFile(manifest, "utf8");
+  await run("--regenerate-all", 0, ["fonts", "preview"]);
+  assert.equal(await readFile(manifest, "utf8"), scoped);
+
+  await writeFile(notice, "changed notice");
+  assert.match(await run("--regenerate", 1), /Static or retired art changed/);
+  assert.equal(await readFile(manifest, "utf8"), scoped);
+  await rm(handKept);
+  assert.match(await run("--validate", 1), /Missing declared art input|ENOENT/);
 });
 
 test("invalid derived declarations and keys fail before launching any producer", async (t) => {

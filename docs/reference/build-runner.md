@@ -77,6 +77,11 @@ declarations or receipt cannot support scoped regeneration.
   A separate raw claim on the same path still tracks its bytes. The producer must consume the
   same value, and it must stay stable during regeneration. The plan reports sets with a changed
   value in `changedDerivedInputs`.
+- If a hand-kept shipped file also provides a derived input, name the exact file in both
+  `check.static` and `derivedInput.paths`. Validation rejects changed shipped bytes until
+  `--regenerate` updates the receipt. The hand-kept file stays in place. Producers run only when
+  the derived value or other declared inputs change. Other static output changes still require
+  review and `--regenerate-all`.
 - Use `needs` for downstream dependencies. A changed group's downstream groups also rebuild.
   For a generated file with multiple writers, list its complete set of writers in
   `sharedOutputs`. Those writers regenerate together in build order.

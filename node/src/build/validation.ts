@@ -92,7 +92,10 @@ function declarations(
       }
       for (const path of paths) {
         checkFingerprintPath(path);
-        if (covered(path, outputPaths) || outputPaths.some((output) => within(output, path))) {
+        if (
+          !staticPaths.includes(path) &&
+          (covered(path, outputPaths) || outputPaths.some((output) => within(output, path)))
+        ) {
           throw new Error(`Derived art input ${path} for set ${name} overlaps output scan paths`);
         }
         derivedPaths.push(path);
@@ -245,6 +248,9 @@ async function captureFiles(
   for (const path of staticPaths) {
     if (!outputFiles.some((output) => within(output, path))) {
       throw new Error(`Missing static art path ${path}`);
+    }
+    if (derivedPaths.includes(path) && !outputs.has(path)) {
+      throw new Error(`Static derived art input must name a file: ${path}`);
     }
   }
   for (const path of writers.keys()) {
@@ -550,27 +556,41 @@ async function runValidation(
   if (mode === "--regenerate-all") {
     order = buildOrder(config.sets);
   } else {
-    recorded = await readReceipt(root, manifest);
-    if (!recorded || recorded.contract !== config.contract) {
+    const prior = await readReceipt(root, manifest);
+    if (!prior || prior.contract !== config.contract) {
       throw new Error("Art declarations lack matching evidence; review and use --regenerate-all");
     }
-    const inputs = changedPaths(recorded.inputs, before.inputs).filter(
+    recorded = prior;
+    const inputs = changedPaths(prior.inputs, before.inputs).filter(
       (path) => !covered(path, config.derivedPaths) || covered(path, config.rawClaims),
     );
-    const changedDerivedInputs = changedPaths(recorded.derivedInputs, derivedBefore);
-    const outputs = new Set(changedPaths(recorded.outputs, before.outputs));
-    const modifiedSets = changedPaths(recorded.sets, before.sets);
+    const changedDerivedInputs = changedPaths(prior.derivedInputs, derivedBefore);
+    const outputs = new Set(changedPaths(prior.outputs, before.outputs));
+    const modifiedSets = changedPaths(prior.sets, before.sets);
     for (const path of config.writers.keys()) {
-      if (!before.outputs.has(path) || !recorded.outputs.has(path)) {
+      if (!before.outputs.has(path) || !prior.outputs.has(path)) {
         outputs.add(path);
       }
     }
     const changedOutputs = sorted(outputs);
+    // A hand-kept derived input is never replaced by a producer. Only accept it for resealing
+    // when both snapshots attest to the same file as an input and as a shipped output.
+    const outputsToRepair = changedOutputs.filter(
+      (path) =>
+        !(
+          config.staticPaths.includes(path) &&
+          config.derivedPaths.includes(path) &&
+          prior.inputs.has(path) &&
+          before.inputs.has(path) &&
+          prior.inputs.get(path) === prior.outputs.get(path) &&
+          before.inputs.get(path) === before.outputs.get(path)
+        ),
+    );
     const direct = directlyAffectedSets(
       config,
       [...modifiedSets, ...changedDerivedInputs],
       inputs,
-      changedOutputs,
+      outputsToRepair,
     );
     order = affectedOrder(config, direct);
     conditional = conditionalSets(config, order, direct);
@@ -595,11 +615,13 @@ async function runValidation(
       );
       return;
     }
-    if (!order.length) {
+    if (!order.length && !changedOutputs.length) {
       log(`Art validation passed (${before.inputs.size} inputs, ${before.outputs.size} outputs)`);
       return;
     }
-    log(`Affected art sets: ${order.join(", ")}`);
+    if (order.length) {
+      log(`Affected art sets: ${order.join(", ")}`);
+    }
     if (mode === "--validate") {
       throw new Error("Art validation is stale; use --regenerate");
     }
@@ -657,7 +679,9 @@ async function runValidation(
     .filter(([, owners]) => owners.every((owner) => built.has(owner)))
     .map(([path]) => path);
   await withFreshOutputs(root, manifest, replacements, async () => {
-    await build(order);
+    if (order.length) {
+      await build(order);
+    }
     await seal(built);
   });
   log(`Recorded art fingerprints for ${built.size} rebuilt sets`);

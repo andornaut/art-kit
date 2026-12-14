@@ -20,6 +20,12 @@ and commit its lockfile. Install the [optional peers](../reference/package.md#ru
 
 ## Released dependency
 
+### Upgrading to 0.42
+
+- A hand-kept shipped file can also provide a [derived art input](../reference/build-runner.md#committed-art-validation).
+  Declare its exact path in both `check.static` and `derivedInput.paths`. Use `--regenerate` to
+  refresh its receipt and rebuild any affected groups. Existing receipts remain readable.
+
 ### Upgrading to 0.41
 
 - Use [derived inputs](../reference/build-runner.md#committed-art-validation) to rebuild a set
