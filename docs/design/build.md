@@ -20,3 +20,4 @@ inputs change. The committed receipt ties the source inventory to the shipped fi
 | ak-0038 | Declare build outputs and fail on unclaimed files                | [ak-0038.md](../work/ak-0038.md) |
 | ak-0049 | Remove Git-index checks from art builds                          | [ak-0049.md](../work/ak-0049.md) |
 | ak-0098 | Validate committed art without a routine rebuild                 | [ak-0098.md](../work/ak-0098.md) |
+| ak-0100 | Verify selective art regeneration in Ada the Navigator           | [ak-0100.md](../work/ak-0100.md) |
