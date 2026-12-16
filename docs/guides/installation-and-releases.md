@@ -7,8 +7,8 @@ and download its tarball, `SOURCE_COMMIT` and `SHA256SUMS` into a scratch direct
 example version and source SHA below with the selected version and its full release tag commit SHA.
 
 ```sh
-version=0.37.0
-source_commit=d0989f03709fafab41052176de01e5aea1ae0d8d
+version=0.42.0
+source_commit=c8c2a0be8cb96334d3ca3d8fda2aa6af9b760298
 sha256sum -c SHA256SUMS &&
   test "$(cat SOURCE_COMMIT)" = "$source_commit" &&
   npm install "./art-kit-$version.tgz" pngjs@7.0.0 @jsquash/webp@1.5.0 &&

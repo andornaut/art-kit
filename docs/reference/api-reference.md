@@ -57,7 +57,7 @@ const image = frameToRgba(grid.palette, grid.outlined());
 | `raster.fill`, `paste`, `composite`                                     | Mutate the target: replace or coverage-blend a rect through an optional plane, replace or blend a source by its own alpha (`mask: "alpha"`), straight-alpha source-over |
 | `raster.filledImage`, `crop`, `resizeNearest`, `rotateNearest`          | New images; crop zero-fills outside the source, resampling copies RGBA exactly including RGB under clear alpha                                                          |
 | `raster.flippedImage(source)`                                           | New image mirrored left to right, RGBA copied exactly including RGB under clear alpha                                                                                   |
-| `raster.clone(source)`                                                  | Copies the source dimensions and all RGBA bytes into a new image                                                                                                        |
+| `raster.clone(source)`                                                  | Returns a new image object with the same dimensions and the result of `source.data.slice()`                                                                             |
 | `raster.resizeLanczos3(width, height, source)`                          | New image; positive safe-integer source/output dimensions; premultiplied encoded RGB, clipped normalized Lanczos-3 support and Float32 passes                           |
 | `raster.gaussianBlur({ sigma }, source)`                                | New full-image straight-RGBA blur; finite positive sigma, repeated edges, Float32 passes; empty images stay empty                                                       |
 | `raster.opaque`, `grayscale`, `channel`                                 | Alpha set to 255, ITU-R 601-2 luma plane, one channel plane                                                                                                             |
@@ -72,6 +72,10 @@ const image = frameToRgba(grid.palette, grid.outlined());
 | `colour.contrast`, `srgbToOklab`, `srgbToOklch`, `oklchToSrgb`          | WCAG contrast ratio and colour-space conversion; `oklchToSrgb` reduces chroma at fixed lightness and hue to reach the gamut                                             |
 
 `paste` and `composite` read the original source bytes when the source and target byte ranges overlap.
+
+`clone` copies pixel storage for a plain `Uint8Array`. A Node `Buffer` returns a view that shares
+storage, so `opaque` and some `rotateNearest` paths can modify the original pixels. For independent
+storage, pass `{ ...source, data: new Uint8Array(source.data) }` to these operations.
 
 Drawing throws `RangeError` before changing the image if any bounds coordinate or stroke width is nonfinite. The Pillow fixtures in `node/tests/fixtures` cover the raster and drawing operations, including partial alpha. Separate frozen synthetic references cover the smooth filters and inverse Oklab.
 

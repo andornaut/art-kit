@@ -6,13 +6,13 @@
 
 `build` runs a game's art build sets one at a time. The module uses only Node built-ins and spawns a process only for a `nodeBuild` step.
 
-| Export                                                                               | Contract                                                                                                                                                                                                                  |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BuildSets`                                                                          | Set name to `{ build, needs?, outputs? }`. `needs` names the sets whose outputs it reads. `outputs` lists the files and directories the set writes.                                                                       |
-| `buildOrder(sets, selected?)`                                                        | Each set after its needs, ties in declaration order. Selected sets run with everything downstream, not their needs. Unknown needs and cycles throw `RangeError`; unknown selected names throw an error named `UsageError` |
-| `check: { paths, outputs?, static? }`                                                | SHA-256 before/after snapshot under each path (symlinks by target). Changes or unclaimed files throw `CheckError` with sorted `{ added, changed, removed, unclaimed? }` lists.                                            |
-| `nodeBuild({ directory }, set)`                                                      | A build step running `node <directory>/<set>.ts build` with `process.execPath` and inherited stdio; throws `exit <status>` or `signal <name>`                                                                             |
-| `buildCommand({ sets, check?, strictOrder?, modules?, usage?, log?, error? }, argv)` | `[--check] [SET...]`; resolves to 0, 1 for a failed self-check, a failing build, check differences or invalid build configuration, or 2 for a usage error                                                                 |
+| Export                                                                                            | Contract                                                                                                                                                                                                                  |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BuildSets`                                                                                       | Set name to `{ build, needs?, outputs?, inputs?, derivedInput?, needsOutputs? }`. See [committed art validation](#committed-art-validation) for input and output declarations.                                            |
+| `buildOrder(sets, selected?)`                                                                     | Each set after its needs, ties in declaration order. Selected sets run with everything downstream, not their needs. Unknown needs and cycles throw `RangeError`; unknown selected names throw an error named `UsageError` |
+| `check: { paths, outputs?, static? }`                                                             | SHA-256 before/after snapshot under each path (symlinks by target). Changes or unclaimed files throw `CheckError` with sorted `{ added, changed, removed, unclaimed? }` lists.                                            |
+| `nodeBuild({ directory }, set)`                                                                   | A build step running `node <directory>/<set>.ts build` with `process.execPath` and inherited stdio; throws `exit <status>` or `signal <name>`                                                                             |
+| `buildCommand({ sets, check?, validation?, strictOrder?, modules?, usage?, log?, error? }, argv)` | Runs `[--check] [SET...]` or a [receipt command](#command-line). Returns 0 on success, 1 on check, build, or configuration failure, and 2 on usage errors.                                                                |
 
 ### Self-checks
 
@@ -20,9 +20,14 @@
 
 ### Command line
 
-A sole `--help` or `-h` prints `usage` (or `Usage: [--check] [SET...]` when none is given) through `log`, which defaults to stdout, and returns 0 without running the self-checks. With other arguments either is an unknown option, exit 2.
+A sole `--help` or `-h` prints `usage` through `log`, which defaults to stdout, and returns 0
+without running the self-checks. The default help lists `[--check] [SET...]` and adds the four
+receipt commands when `validation` is configured. With other arguments either help flag exits 2.
 
 `--check` must be the first argument and requires a configured `check`. Usage errors print the error and any supplied `usage` text through `error`, which defaults to stderr.
+
+`--validate`, `--plan`, `--regenerate` and `--regenerate-all` each require both `validation` and
+`check`. Pass the flag on its own, without set names.
 
 ### Check modes
 
@@ -63,13 +68,18 @@ Use `--plan` to print JSON with `changedInputs`, `changedOutputs`, `changedSets`
 `expectedOutputs`, `producersLaunched` (always zero) and ordered `sets`. It exits 0 when
 it can compute a plan, including a clean plan with empty lists. It exits 1 when the
 declarations or receipt cannot support scoped regeneration.
+`changedSets` names changed set declarations. `sets` and `expectedOutputs` include possible
+downstream work, including any `conditionalSets` that regeneration may skip.
 
 - Add `validation: { manifest, inputPaths }` to the existing build command. Choose independent
   source roots in `inputPaths` and shipped roots in `check.paths` so the checker can catch
-  files missing from the ownership table. Put the receipt outside both sets of roots.
-- Declare each group's source files or directories in `inputs` and exact generated files in
-  `outputs`. Include producer code and data it reads. Use `sharedInputs` for inputs that affect
-  every group and `check.static` for shipped files maintained by hand.
+  files missing from the ownership table. Put the receipt outside both sets of roots. Use
+  checkout-relative paths with slash separators and no `.` or `..` segments. Fingerprint scans
+  reject symlinks.
+- Each validated set needs an `inputs` array and at least one exact generated file in `outputs`.
+  Include the producer code and data it reads. Use an empty `inputs` array if the set has no raw
+  inputs of its own. Use `sharedInputs` for inputs that affect every group and `check.static` for
+  shipped files maintained by hand.
 - Use `derivedInput: { paths, read }` for a deterministic string derived from source data.
   Include its paths in the independent input scan. For a font subset, `read` can return the
   JSON of the sorted required code points. A wording change that preserves the list leaves the
@@ -82,18 +92,21 @@ declarations or receipt cannot support scoped regeneration.
   `--regenerate` updates the receipt. The hand-kept file stays in place. Producers run only when
   the derived value or other declared inputs change. Other static output changes still require
   review and `--regenerate-all`.
-- Use `needs` for downstream dependencies. A changed group's downstream groups also rebuild.
-  For a generated file with multiple writers, list its complete set of writers in
-  `sharedOutputs`. Those writers regenerate together in build order.
+- Use `needs` to name upstream sets. A changed set selects its downstream sets. For each file
+  with multiple writers, map the file path to its complete writer list in `sharedOutputs`.
+  Those writers regenerate together in build order.
 - When a downstream group reads only specific files from an upstream group, declare those exact
-  files in `needsOutputs` keyed by the upstream group name. During `--regenerate`, the downstream
-  group can be skipped when those files still match the receipt and have been verified unchanged.
+  files in `needsOutputs` keyed by the upstream group name. Each key must appear in `needs`,
+  and its list must contain distinct files written by that upstream group. During `--regenerate`,
+  the downstream group can be skipped when those files still match the receipt and have been
+  verified unchanged.
   This preserves shared-writer order by using the conservative plan whenever possible work
   includes shared writers. If `--plan` returns `conditionalSets`, those sets are possible
   successors and will be evaluated during regeneration.
 - Use `--regenerate` to rebuild the affected groups and update the receipt. Use
   `--regenerate-all` for the first receipt or after reviewing a change that affects the whole
-  contract. The selected files must be recreated by their producers. Commit the receipt with
+  contract, such as a change to scan roots, the dependency graph or shared declarations.
+  The selected files must be recreated by their producers. Commit the receipt with
   the corresponding source and generated files.
 
 Keep `--check` for a deliberate deterministic rebuild of selected sets or the whole tree.
