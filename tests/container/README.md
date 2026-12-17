@@ -1,7 +1,7 @@
 # Container tooling
 
 - `check-stock ACTION` runs `check`, `lint`, `test` or `build` for Make and CI.
-- `stock` is the shared container library, copied verbatim; do not edit it here.
+- `stock` is the shared container library, copied verbatim from Game Kit `tests/container/stock`; do not edit it here.
 - `images` names the stock images: Node at the version in the repository's `.nvmrc` and a pinned ShellCheck.
 - `load` waits until the one-minute load is below 20 before each container start.
 - `node ACTION` installs `node/package-lock.json` with `npm ci` and runs the Node phases through `check-node.mts` in one container.

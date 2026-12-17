@@ -17,7 +17,7 @@ The source checks use the `typescript` and `@types/node` development pins in [th
 
 Make runs `tests/container/check-stock` using the stock images named in `tests/container/images`: Node at the `.nvmrc` version and a pinned ShellCheck. One Node container installs the locked development and peer dependencies, downloads the Skia prebuild and uses a fresh scratch source tree for each Node phase. Lint adds separate Markdown and read-only ShellCheck containers. The shared `tests/container/stock` functions copy the Git-listed source into `/work` without Git metadata or credentials. Containers run as uid 19001 with a read-only root, four CPUs by default and bounded scratch. Node and Markdown containers use the network to install dependencies. Each container starts only while the one-minute load is below 20. The [Markdown tooling notes](../../tests/container/README.md) describe the locked dependencies.
 
-For Make checks, set `CHECK_CPUS` to a positive decimal with a leading digit to use fewer CPUs. Values above four or at zero are rejected before Docker starts.
+For Make checks, set `CHECK_CPUS` to a decimal above zero and at most four to use fewer CPUs, and `CHECK_NOFILE` to change the open-file limit (default 256). The shared helper rejects an invalid `CHECK_CPUS` before Docker starts.
 
 Run `scripts/provision.sh --help` or `scripts/pack.sh --help` to see the required paths. Use
 `node scripts/container.mts --help` to list both commands. Help exits before launching Docker.
