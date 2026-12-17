@@ -1,7 +1,8 @@
 # Work items
 
 Every user request is one file, `docs/work/<id>.md`, approved or not. It records scope and milestones; live progress
-(claims, blocks, receipts and acceptance) stays in the work protocol state root.
+(claims, blocks, receipts and acceptance) stays in the Coordination Kit store. These files follow the
+[Coordination Kit work-file reference](https://github.com/andornaut/coordination-kit/blob/main/docs/reference/work-files.md).
 
 ## Browse work by design area
 
@@ -25,9 +26,12 @@ For reference and guides, see the [documentation index](../README.md).
 | `design`     | The design area in `docs/design/`.                                                                                      |
 | `related`    | A list of related work IDs.                                                                                             |
 | `supersedes` | The ID of the item this one replaces; omitted otherwise.                                                                |
+| `owner`      | Optional. The owning role, `art-kit`.                                                                                   |
+| `shipment`   | Optional. The approved boundary: `source`, `release` or `deployment`.                                                   |
 
-The sections are Scope, Criteria, Decisions and Outcome. Decisions and Outcome state what was
-decided or delivered, and why, in a line or two each.
+The sections are Scope, Criteria, Decisions and Outcome, with Verification before Outcome when the
+item plans its checks. Decisions and Outcome state what was decided or delivered, and why, in a
+line or two each.
 
 - Only `main` edits design index tables and approved scope. Approval commits the work-file stub and
   its index row on `main`, and that commit allocates the ID.

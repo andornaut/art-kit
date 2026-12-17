@@ -21,8 +21,9 @@
 ### Command line
 
 A sole `--help` or `-h` prints `usage` through `log`, which defaults to stdout, and returns 0
-without running the self-checks. The default help lists `[--check] [SET...]` and adds the four
-receipt commands when `validation` is configured. With other arguments either help flag exits 2.
+without running the self-checks. The default help lists `[SET...]`, adds `[--check]` when
+`check` is configured and adds the four receipt commands when both `check` and `validation` are
+configured. With other arguments either help flag exits 2.
 
 `--check` must be the first argument and requires a configured `check`. Usage errors print the error and any supplied `usage` text through `error`, which defaults to stderr.
 
