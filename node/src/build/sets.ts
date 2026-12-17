@@ -44,7 +44,10 @@ export interface SetChecks {
   readonly modules?: ModuleCheck;
 }
 
-/** An unknown set name in a selection or a command line argument. */
+/**
+ * A command-line usage error: an unknown option or set name, or a misplaced or unsupported
+ * argument.
+ */
 export class UsageError extends Error {
   override name = "UsageError";
 }

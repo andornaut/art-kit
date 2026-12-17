@@ -45,6 +45,13 @@ async function encode(
   options: Parameters<WebPEncoder["encode"]>[3],
   { data, height, width }: RgbaImage,
 ): Promise<Uint8Array> {
+  // libwebp encode.h: WEBP_MAX_DIMENSION is 16383, inclusive.
+  if (![width, height].every((v) => Number.isSafeInteger(v) && v > 0 && v <= 16383)) {
+    throw new RangeError("Image dimensions must be integers in 1..16383");
+  }
+  if (!(data instanceof Uint8Array) || data.length !== width * height * 4) {
+    throw new RangeError("Image data must contain exactly width * height * 4 RGBA bytes");
+  }
   encoder ??= wasmModule("enc/webp_enc.wasm").then((wasm) =>
     initEmscriptenModule(encoderFactory, wasm),
   );
@@ -70,14 +77,6 @@ export async function encodeLossyWebp(
   }
   if (options.method !== 6 || options.alphaQuality !== 100 || options.exact !== false) {
     throw new RangeError("Lossy WebP options must use method 6, alpha quality 100 and exact false");
-  }
-  const { data, height, width } = image;
-  // libwebp encode.h: WEBP_MAX_DIMENSION is 16383, inclusive.
-  if (![width, height].every((v) => Number.isSafeInteger(v) && v > 0 && v <= 16383)) {
-    throw new RangeError("Image dimensions must be integers in 1..16383");
-  }
-  if (!(data instanceof Uint8Array) || data.length !== width * height * 4) {
-    throw new RangeError("Image data must contain exactly width * height * 4 RGBA bytes");
   }
   return encode(
     {

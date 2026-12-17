@@ -222,7 +222,13 @@ export function encodeGif(options: GifOptions, frames: readonly RgbaImage[]): Ui
     out.subBlocks(
       lzw(
         minCodeSize,
-        Uint8Array.from(frame.pixels, (rgba) => indexOf.get(rgba) ?? 0),
+        Uint8Array.from(frame.pixels, (rgba) => {
+          const index = indexOf.get(rgba);
+          if (index === undefined) {
+            throw new Error(`GIF palette must contain pixel colour ${rgba}`);
+          }
+          return index;
+        }),
       ),
     );
   });

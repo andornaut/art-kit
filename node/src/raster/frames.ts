@@ -88,7 +88,7 @@ export function rgbaToFrame({ rect }: RgbaToFrameOptions, source: RgbaImage): Fr
         return null;
       }
       if (alpha !== 255) {
-        throw new RangeError(`Pixel ${x},${y} has partial alpha ${alpha}`);
+        throw new RangeError(`Pixel ${x},${y} alpha must be 0 or 255`);
       }
       return hex([source.data[i], source.data[i + 1], source.data[i + 2]]);
     }),

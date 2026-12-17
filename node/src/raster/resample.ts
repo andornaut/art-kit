@@ -41,7 +41,7 @@ function scaleAffine(
 }
 
 /**
- * image resampled to width x height by nearest pixel centre, copying RGBA exactly (including RGB
+ * source resampled to width x height by nearest pixel centre, copying RGBA exactly (including RGB
  * under clear alpha). An integer multiple of the source size replicates each pixel. Sampling
  * accumulates in/out in double precision from half a step, as the parity reference does.
  */
@@ -167,7 +167,7 @@ function round15(value: number): number {
 }
 
 function rotate180(source: RgbaImage): RgbaImage {
-  const out = clone(source);
+  const out = blankImage(source.width, source.height);
   const count = source.width * source.height;
   for (let i = 0; i < count; i++) {
     out.data.set(source.data.subarray(i * 4, i * 4 + 4), (count - 1 - i) * 4);
@@ -178,7 +178,7 @@ function rotate180(source: RgbaImage): RgbaImage {
 // Square transposes: ROTATE_90 is counter-clockwise, ROTATE_270 clockwise.
 function rotateSquare(clockwise: boolean, source: RgbaImage): RgbaImage {
   const n = source.width;
-  const out = clone(source);
+  const out = blankImage(source.width, source.height);
   for (let y = 0; y < n; y++) {
     for (let x = 0; x < n; x++) {
       const [sx, sy] = clockwise ? [y, n - 1 - x] : [n - 1 - y, x];
@@ -190,7 +190,7 @@ function rotateSquare(clockwise: boolean, source: RgbaImage): RgbaImage {
 }
 
 /**
- * image rotated counter-clockwise by angle degrees about its centre by nearest pixel, keeping its
+ * source rotated counter-clockwise by angle degrees about its centre by nearest pixel, keeping its
  * size; uncovered pixels are (0,0,0,0). Multiples of 90 degrees that keep the shape are exact
  * transposes. Other angles reproduce Pillow's rotation matrix (cos and sin rounded to 15
  * decimals) and its nearest affine sampling: 16.16 fixed point when every corner maps inside

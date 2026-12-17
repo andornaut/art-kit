@@ -47,8 +47,14 @@ test("RGBA comparison validates both image buffers before reporting", () => {
     { ...valid, data: new Uint8Array(3) },
     { ...valid, data: [1, 2, 3, 255] },
   ]) {
-    assert.throws(() => compareRgba(invalid, valid), RangeError);
-    assert.throws(() => compareRgba(valid, invalid), RangeError);
+    assert.throws(() => compareRgba(invalid, valid), {
+      message: /^Expected image must /,
+      name: "RangeError",
+    });
+    assert.throws(() => compareRgba(valid, invalid), {
+      message: /^Actual image must /,
+      name: "RangeError",
+    });
   }
   const mismatch = image(new Array(8).fill(0), 2, 1);
   assert.throws(() => compareRgba(mismatch, { ...valid, data: new Uint8Array(3) }), RangeError);

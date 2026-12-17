@@ -21,7 +21,7 @@ export type RgbaComparison =
       };
     };
 
-function validate(image: RgbaImage): void {
+function validate(name: string, image: RgbaImage): void {
   if (
     !image ||
     ![image.width, image.height].every((v) => Number.isSafeInteger(v) && v > 0) ||
@@ -29,7 +29,9 @@ function validate(image: RgbaImage): void {
     !(image.data instanceof Uint8Array) ||
     image.data.length !== image.width * image.height * 4
   ) {
-    throw new RangeError("Image must have positive dimensions and width * height * 4 bytes");
+    throw new RangeError(
+      `${name} image must have positive dimensions and width * height * 4 bytes`,
+    );
   }
 }
 
@@ -38,8 +40,8 @@ function validate(image: RgbaImage): void {
  * Unequal dimensions return only their dimensions. No input is mutated and no I/O occurs.
  */
 export function compareRgba(expected: RgbaImage, actual: RgbaImage): RgbaComparison {
-  validate(expected);
-  validate(actual);
+  validate("Expected", expected);
+  validate("Actual", actual);
   if (expected.width !== actual.width || expected.height !== actual.height) {
     return {
       actual: { height: actual.height, width: actual.width },

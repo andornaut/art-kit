@@ -1,3 +1,4 @@
+import { checkColour } from "./checks.js";
 import { arcPrimitive, ellipsePrimitive } from "./draw/ellipse.js";
 import { polygonPrimitive, rectanglePrimitive, wideLine } from "./draw/linear.js";
 import { plot, segment } from "./draw/pixels.js";
@@ -55,10 +56,8 @@ const WHITE: Rgba = [255, 255, 255, 255];
 
 const f32 = Math.fround;
 
-function checkColour(colour: Rgba): Rgba {
-  if (colour.length !== 4 || colour.some((v) => !Number.isInteger(v) || v < 0 || v > 255)) {
-    throw new RangeError("Colour must be four integers in 0..255");
-  }
+function checkRgba(colour: Rgba): Rgba {
+  checkColour(4, colour);
   return colour;
 }
 
@@ -79,8 +78,8 @@ function inks(style: ShapeStyle): [Rgba | undefined, Rgba | undefined] {
     return [WHITE, undefined];
   }
   return [
-    style.outline === undefined ? undefined : checkColour(style.outline),
-    style.fill === undefined ? undefined : checkColour(style.fill),
+    style.outline === undefined ? undefined : checkRgba(style.outline),
+    style.fill === undefined ? undefined : checkRgba(style.fill),
   ];
 }
 
@@ -138,7 +137,7 @@ function drawLines(image: RgbaImage, points: readonly XY[], ink: Rgba, width: nu
 
 // Pillow ImageDraw.point: one pixel per point.
 export function point(fill: Rgba, points: readonly Point[], image: RgbaImage): void {
-  checkColour(fill);
+  checkRgba(fill);
   for (const { x, y } of points) {
     plot(image, Math.trunc(x), Math.trunc(y), fill);
   }
@@ -146,7 +145,7 @@ export function point(fill: Rgba, points: readonly Point[], image: RgbaImage): v
 
 // Pillow ImageDraw.line: a polyline; width 1 includes the final point.
 export function line(style: LineStyle, points: readonly Point[], image: RgbaImage): void {
-  const fill = checkColour(style.fill);
+  const fill = checkRgba(style.fill);
   const width = checkWidth(style.width ?? 1);
   if (width === 0) {
     return;
@@ -203,7 +202,7 @@ export function arc(
   image: RgbaImage,
 ): void {
   const box = boxOf(bounds);
-  const fill = checkColour(style.fill);
+  const fill = checkRgba(style.fill);
   const width = checkWidth(style.width ?? 1);
   if (width !== 0) {
     arcPrimitive(image, ...corners(box), f32(start), f32(end), fill, width);

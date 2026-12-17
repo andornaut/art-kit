@@ -1,5 +1,5 @@
-import { integerRange } from "../raster/checks.js";
 import { blankImage, blitExtruded, type RgbaImage } from "../raster/rgbaImage.js";
+import { integer, SAFE_MAX, SAFE_MIN, scalar } from "./bitmapFontModel.js";
 
 /** A packed glyph's code point, atlas rect and metrics, as the BMFont char element writes them. */
 export interface BitmapGlyph {
@@ -62,23 +62,6 @@ export interface GlyphAtlas {
     size: number;
   };
   xml: string;
-}
-const SAFE_MIN = Number.MIN_SAFE_INTEGER;
-const SAFE_MAX = Number.MAX_SAFE_INTEGER;
-
-// value, when it is a safe integer in min..max.
-function integer(name: string, min: number, max: number, value: number) {
-  if (!Number.isSafeInteger(value) || value < min || value > max) {
-    throw new RangeError(`${name} must be ${integerRange(min, max)}`);
-  }
-  return value;
-}
-function scalar(id: number) {
-  integer("Code point", 0, 0x10ffff, id);
-  if (id >= 0xd800 && id <= 0xdfff) {
-    throw new RangeError("Code point must be a Unicode scalar");
-  }
-  return id;
 }
 function quote(name: string, singleQuotes: boolean, value: string) {
   // eslint-disable-next-line no-control-regex

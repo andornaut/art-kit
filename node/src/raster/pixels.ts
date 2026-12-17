@@ -4,7 +4,7 @@ import { checkColour, checkImage, checkPlane, checkPoint, checkRect, checkSize }
 import type { RgbaImage } from "./rgbaImage.js";
 import type { Plane, Point, Rect, Rgba } from "./types.js";
 
-// The part of a width x height block placed at `at` that lies inside image: target origin,
+// The part of a width x height block placed at `at` that lies inside target: target origin,
 // source origin and extent, or undefined when nothing overlaps (Pillow ImagingPaste clipping).
 function clip(
   at: Point,
@@ -109,7 +109,7 @@ export interface PasteOptions {
 }
 
 /**
- * Draws source onto image. The four combinations of mask and keepAlpha are all defined: replace
+ * Draws source onto target. The four combinations of mask and keepAlpha are all defined: replace
  * RGBA, replace RGB only, blend RGBA, or blend RGB only. Blending rounds each channel to the
  * nearest byte; it is a weighted copy, not alpha compositing (see composite).
  */
@@ -148,8 +148,8 @@ export function paste(
 }
 
 /**
- * Composites source over image at `at` with straight alpha ("over"): a clear source pixel keeps the
- * target, an opaque one replaces it and partial alpha combines both colours and alphas.
+ * Composites source over target at `at` with straight alpha ("over"): a clear source pixel keeps
+ * the target, an opaque one replaces it and partial alpha combines both colours and alphas.
  */
 export function composite(at: Point, source: RgbaImage, target: RgbaImage): void {
   checkPoint(at);
@@ -188,7 +188,7 @@ export function clone(source: RgbaImage): RgbaImage {
   return { data: source.data.slice(), height: source.height, width: source.width };
 }
 
-/** The rect of image; pixels outside the source are (0,0,0,0). */
+/** The rect r of source; pixels outside the source are (0,0,0,0). */
 export function crop(r: Rect, source: RgbaImage): RgbaImage {
   checkRect(r);
   checkImage(source);

@@ -22,8 +22,8 @@ interface NameRecord {
   bytes: Uint8Array;
 }
 
-// Naming records a renamed subset must not carry over: subfamily (2) and typographic subfamily
-// (17) are kept but checked; the rest are rewritten.
+// Naming records a renamed subset must not carry over: subfamily (2), version (5) and typographic
+// subfamily (17) are kept but checked; the rest are rewritten.
 const CHECKED = [1, 2, 3, 4, 5, 6, 16, 17];
 const POSTSCRIPT = /^[\x21-\x7e]{1,63}$/;
 const POSTSCRIPT_FORBIDDEN = /[[\](){}<>/%]/;
@@ -94,8 +94,8 @@ function encode(record: NameRecord, value: string): Uint8Array {
 }
 
 /**
- * The font with name IDs 1, 3, 4, 6 and 16 (when present) and optionally 5 replaced in every
- * Unicode, Windows and Mac Roman record. Throws RangeError when a replaced, subfamily (2) or
+ * The font with name IDs 1, 3, 4, 6 and 16 (when present) replaced in every Unicode,
+ * Windows and Mac Roman record. Throws RangeError when a replaced, subfamily (2), version (5) or
  * typographic subfamily (17) record contains a reserved name, or a record cannot be encoded.
  */
 export function renameFont(

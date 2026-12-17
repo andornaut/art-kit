@@ -66,3 +66,4 @@ Reference: [Boundaries](../reference/api-reference.md#boundaries), [Runtime and 
 | ak-0093 | Release Art Kit 0.37.0                                      | [ak-0093.md](../work/ak-0093.md) |
 | ak-0096 | Verify release source before installation                   | [ak-0096.md](../work/ak-0096.md) |
 | ak-0101 | Align Art Kit documentation with the shared kit layout      | [ak-0101.md](../work/ak-0101.md) |
+| ak-0102 | Apply the uncontroversial project review fixes              | [ak-0102.md](../work/ak-0102.md) |

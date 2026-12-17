@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 
 import { checkCovered, coverageOf } from "./cmap.js";
 import { type FontNames, nameReplacements, renameFont } from "./fontNames.js";
-import { assembleSfnt, checkTrueType } from "./sfnt.js";
+import { assembleSfnt, checkTrueType, TABLE_TAG } from "./sfnt.js";
 
 export type { FontNames } from "./fontNames.js";
 
@@ -39,15 +39,13 @@ export async function encodeWoff2FromTables(
     throw new RangeError("Font must have a complete head table");
   }
   if (tables.size > 4095) {
-    throw new RangeError("Font has too many tables for a TrueType directory");
+    throw new RangeError("Font must have at most 4095 tables");
   }
   for (const [tag, bytes] of tables) {
-    if (
-      typeof tag !== "string" ||
-      !/^[\x20-\x7e]{4}$/.test(tag) ||
-      !(bytes instanceof Uint8Array)
-    ) {
-      throw new RangeError("Expected four printable ASCII characters and Uint8Array table bytes");
+    if (typeof tag !== "string" || !TABLE_TAG.test(tag) || !(bytes instanceof Uint8Array)) {
+      throw new RangeError(
+        `Font table ${JSON.stringify(tag)} must have a four printable ASCII character tag and Uint8Array bytes`,
+      );
     }
   }
   return encodeWoff2(assembleSfnt(0x00010000, tables));

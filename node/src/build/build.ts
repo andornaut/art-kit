@@ -29,7 +29,6 @@ export {
   type ModuleDirectory,
   type SetChecks,
 } from "./sets.js";
-export type { Changes } from "./snapshot.js";
 export type { BuildValidation } from "./validation.js";
 
 /** Files and directories to snapshot before and after the rebuild. */

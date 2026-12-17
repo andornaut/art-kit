@@ -20,15 +20,23 @@ test("WOFF2 from authored tables matches whole-font encoding and preserves table
   assert.deepEqual(output, await encodeWoff2(input));
   assert.deepEqual([...unordered], before);
 
+  const table = (tag) =>
+    `Font table ${JSON.stringify(tag)} must have a four printable ASCII character tag and Uint8Array bytes`;
   const invalid = [
-    new Map([...original].filter(([tag]) => tag !== "head")),
-    new Map(original).set("head", new Uint8Array(53)),
-    new Map(original).set("glyf-invalid", new Uint8Array()),
-    new Map(original).set(1234, new Uint8Array()),
-    new Map(original).set("name", []),
+    [
+      new Map([...original].filter(([tag]) => tag !== "head")),
+      "Font must have a complete head table",
+    ],
+    [new Map(original).set("head", new Uint8Array(53)), "Font must have a complete head table"],
+    [new Map(original).set("toolong", new Uint8Array()), table("toolong")],
+    [new Map(original).set("abc", new Uint8Array()), table("abc")],
+    [new Map(original).set(1234, new Uint8Array()), table(1234)],
+    [new Map(original).set("name", []), table("name")],
   ];
   await Promise.all(
-    invalid.map((entries) => assert.rejects(encodeWoff2FromTables(entries), RangeError)),
+    invalid.map(([entries, message]) =>
+      assert.rejects(encodeWoff2FromTables(entries), { message, name: "RangeError" }),
+    ),
   );
 });
 

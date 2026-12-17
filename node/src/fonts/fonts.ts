@@ -2,6 +2,7 @@ import { readFileSync, realpathSync } from "node:fs";
 
 import { Canvas, FontLibrary } from "skia-canvas";
 
+import { integer } from "./bitmapFontModel.js";
 import { checkCovered, coverageOf } from "./cmap.js";
 import type { GlyphKerning, SuppliedBitmapGlyph } from "./glyphAtlas.js";
 
@@ -35,13 +36,6 @@ const families = new Map<string, { coverage: ReadonlySet<number>; family: string
 // Clear pixels drawn around each glyph's measured ink bounds, which can miss antialiased edges.
 const MARGIN = 8;
 
-function positive(value: number, label: string): number {
-  if (!Number.isSafeInteger(value) || value <= 0 || value > 16384) {
-    throw new RangeError(`${label} must be an integer in 1..16384`);
-  }
-  return value;
-}
-
 function codePoint(char: string): number {
   // eslint-disable-next-line no-control-regex
   if ([...char].length !== 1 || /[\u0000-\u001f\u007f-\u009f\ud800-\udfff]/u.test(char)) {
@@ -60,7 +54,7 @@ function codePoint(char: string): number {
  * system font: otherwise this throws RangeError listing each missing character.
  */
 export function rasteriseGlyphs(options: RasteriseOptions): RasterisedGlyphs {
-  const size = positive(options.size, "Font size");
+  const size = integer("Font size", 1, 16384, options.size);
   const kerning = options.kerning ?? "none";
   if (kerning !== "none" && kerning !== "all") {
     throw new RangeError('Kerning must be "none" or "all"');
@@ -75,7 +69,7 @@ export function rasteriseGlyphs(options: RasteriseOptions): RasterisedGlyphs {
   const path = realpathSync(options.path);
   let face = families.get(path);
   if (!face) {
-    const coverage = coverageOf(path, readFileSync(path));
+    const coverage = coverageOf(options.path, readFileSync(path));
     face = { coverage, family: `art-kit-bitmap-${families.size}` };
     FontLibrary.use(face.family, path);
     families.set(path, face);
@@ -110,7 +104,7 @@ export function rasteriseGlyphs(options: RasteriseOptions): RasterisedGlyphs {
   const ascent = line.fontBoundingBoxAscent;
   const descent = line.fontBoundingBoxDescent;
   const base = Math.ceil(ascent);
-  const lineHeight = positive(Math.ceil(ascent + descent), "Line height");
+  const lineHeight = integer("Line height", 1, 16384, Math.ceil(ascent + descent));
   const glyphs = new Map<string, SuppliedBitmapGlyph>();
   const advances = new Map<string, number>();
   for (const char of characters) {
@@ -125,8 +119,8 @@ export function rasteriseGlyphs(options: RasteriseOptions): RasterisedGlyphs {
       glyphs.set(char, { image: undefined, xadvance, xoffset: 0, yoffset: 0 });
       continue;
     }
-    const width = positive(w + 2 * MARGIN, "Glyph width");
-    const height = positive(h + 2 * MARGIN, "Glyph height");
+    const width = integer("Glyph width", 1, 16384, w + 2 * MARGIN);
+    const height = integer("Glyph height", 1, 16384, h + 2 * MARGIN);
     const ctx = context(width, height);
     ctx.fillText(char, MARGIN - left, MARGIN - top);
     const { data } = ctx.getImageData(0, 0, width, height);

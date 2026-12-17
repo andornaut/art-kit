@@ -101,7 +101,7 @@ export function linearToSrgb(options: LinearToSrgbOptions, channel: number): num
     throw new RangeError("Linear channel must be inside the sRGB gamut");
   }
   return options.range === "byte"
-    ? Math.floor(encoded(channel) + 0.5)
+    ? roundLevel("half-up", encoded(channel))
     : encodedUnit(Math.max(0, Math.min(1, channel)));
 }
 /** Relative luminance 0.2126 R + 0.7152 G + 0.0722 B of the srgbToLinear channels. */
@@ -210,5 +210,5 @@ export function oklchToSrgb(colour: Triple): [number, number, number] {
     }
     values = linear(low);
   }
-  return values.map((value) => Math.floor(encoded(value) + 0.5)) as [number, number, number];
+  return values.map((value) => roundLevel("half-up", encoded(value))) as [number, number, number];
 }

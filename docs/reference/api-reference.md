@@ -74,7 +74,8 @@ const image = frameToRgba(grid.palette, grid.outlined());
 `paste` and `composite` read the original source bytes when the source and target byte ranges overlap.
 
 `clone` copies pixel storage for a plain `Uint8Array`. A Node `Buffer` returns a view that shares
-storage, so `opaque` and some `rotateNearest` paths can modify the original pixels. For independent
+storage, so `opaque` can modify the original pixels and `rotateNearest` by a multiple of 360 degrees
+returns a view of them. For independent
 storage, pass `{ ...source, data: new Uint8Array(source.data) }` to these operations.
 
 Drawing throws `RangeError` before changing the image if any bounds coordinate or stroke width is nonfinite. The Pillow fixtures in `node/tests/fixtures` cover the raster and drawing operations, including partial alpha. Separate frozen synthetic references cover the smooth filters and inverse Oklab.
@@ -203,7 +204,7 @@ WOFF2 retains font content but may normalize SFNT serialization, including table
 
 Before subsetting it throws `RangeError` naming every other character the font's cmap does not map, as `<label> must have a glyph for U+XXXX "c", ...` (`label` defaults to `Font`). Passing every player-visible string therefore fails the build instead of letting the browser fall back to another font. Tests check that a Liberation Sans subset maps exactly the requested characters and renders the same glyph pixels, metrics and kerning as the full font through `rasteriseGlyphs`, and that a Tiny5 subset keeps `fvar`, `gvar`, `HVAR`, its five axes and nine instances. A subset is a modified font: callers check their font licence before shipping one.
 
-`names: { family, fullName, postScriptName, uniqueId, reserved? }` renames the subset, as a SIL OFL Reserved Font Name requires. It replaces name IDs 1 (family), 3 (unique ID), 4 (full name), 6 (PostScript name), and 16 (typographic family, when present) in every Unicode, Windows and Mac Roman record. Copyright, licence and the other records (0, 13, 14 and the rest) stay unchanged, and the file is reassembled with valid table checksums. It throws `RangeError` when a replaced name, the subfamily (2) or the typographic subfamily (17) contains a `reserved` name (case-insensitive), when a name is empty or has control characters, and when the PostScript name is not 1 to 63 printable ASCII characters without spaces or `[](){}<>/%`.
+`names: { family, fullName, postScriptName, uniqueId, reserved? }` renames the subset, as a SIL OFL Reserved Font Name requires. It replaces name IDs 1 (family), 3 (unique ID), 4 (full name), 6 (PostScript name), and 16 (typographic family, when present) in every Unicode, Windows and Mac Roman record. Copyright, licence and the other records (0, 13, 14 and the rest) stay unchanged, and the file is reassembled with valid table checksums. It throws `RangeError` when a replaced name, the subfamily (2), the version (5) or the typographic subfamily (17) contains a `reserved` name (case-insensitive), when a name is empty or has control characters, and when the PostScript name is not 1 to 63 printable ASCII characters without spaces or `[](){}<>/%`.
 
 ```ts
 import { readFile, writeFile } from "node:fs/promises";

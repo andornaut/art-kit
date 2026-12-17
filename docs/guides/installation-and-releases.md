@@ -20,6 +20,9 @@ and commit its lockfile. Install the [optional peers](../reference/package.md#ru
 
 ## Released dependency
 
+Use the [release asset URL and checksum](../reference/package.md#release-asset) to pin the version
+and its exact peers in the consumer project.
+
 ### Upgrading to 0.42
 
 - A hand-kept shipped file can also provide a [derived art input](../reference/build-runner.md#committed-art-validation).
@@ -86,8 +89,7 @@ and commit its lockfile. Install the [optional peers](../reference/package.md#ru
 - Indexed PNG encoding allocates less; encoded bytes and decoded pixels are unchanged.
 - Import paths and exported names are unchanged.
 
-Use the [release asset URL and checksum](../reference/package.md#release-asset) to pin the version
-and its exact peers in the consumer project.
+## Publish a release
 
 Tag `v<version>` only after every required CI workflow has passed on the exact release commit on `main`. Use that commit's CI-built tarball, `SHA256SUMS` and `SOURCE_COMMIT` to run the [checksum and fresh-install commands](#try-a-released-build) before publishing the three files as release assets.
 

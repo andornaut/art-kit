@@ -207,7 +207,7 @@ test("rgbaToFrame reads a rect as hex cells, the inverse of frameToRgba", () => 
   image.data[11] = 128;
   assert.throws(() => raster.rgbaToFrame({}, image), {
     name: "RangeError",
-    message: "Pixel 2,0 has partial alpha 128",
+    message: "Pixel 2,0 alpha must be 0 or 255",
   });
   const clear = raster.filledImage([0, 0, 0, 0], 2, 2);
   for (const rect of [

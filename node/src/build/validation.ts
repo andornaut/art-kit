@@ -3,7 +3,7 @@ import { lstat, mkdir, mkdtemp, readFile, rename, rm, rmdir, writeFile } from "n
 import { dirname, join } from "node:path";
 
 import { checkFingerprintPath, fingerprintFiles } from "./fingerprints.js";
-import { withFreshOutputs, withOutputTransaction } from "./outputProof.js";
+import { withFreshOutputs, withOutputTransaction } from "./outputTransaction.js";
 import { buildOrder, type BuildSets, byCodeUnit } from "./sets.js";
 import { compareSnapshots } from "./snapshot.js";
 
@@ -195,7 +195,7 @@ function declarations(
     derivedPaths,
     inputPaths,
     outputPaths,
-    rawClaims: [...sharedInputs, ...Object.values(sets).flatMap((set) => set.inputs ?? [])],
+    rawClaims: inputClaims,
     setContracts,
     sets,
     sharedInputs,

@@ -51,7 +51,7 @@ export function gaussianBlur({ sigma }: { sigma: number }, source: RgbaImage): R
   return out;
 }
 
-/** image with alpha set to 255 and RGB kept, including RGB under previously clear pixels. */
+/** source with alpha set to 255 and RGB kept, including RGB under previously clear pixels. */
 export function opaque(source: RgbaImage): RgbaImage {
   const out = clone(source);
   for (let i = 3; i < out.data.length; i += 4) {
@@ -84,10 +84,10 @@ export function planeToRgba(plane: Plane): RgbaImage {
   return { data, height: plane.height, width: plane.width };
 }
 
-/** Channel index of image: 0 red, 1 green, 2 blue, 3 alpha. */
+/** A channel index: 0 red, 1 green, 2 blue, 3 alpha. */
 export type ChannelIndex = 0 | 1 | 2 | 3;
 
-/** One channel of image as a plane. */
+/** Channel index of source as a plane. */
 export function channel(index: ChannelIndex, source: RgbaImage): Plane {
   if (![0, 1, 2, 3].includes(index)) {
     throw new RangeError("Channel index must be 0, 1, 2 or 3");

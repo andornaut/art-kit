@@ -1,5 +1,5 @@
-// Structural geometry, colour and plane types shared across the package. Internal: public
-// modules re-export the ones in their contracts.
+// Structural geometry, colour and plane types shared across the package. Internal: rgbaImage
+// re-exports Point and Rect, and raster re-exports Plane, Rgb and Rgba.
 
 export interface Point {
   x: number;

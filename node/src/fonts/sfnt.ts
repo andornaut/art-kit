@@ -1,6 +1,9 @@
 // SFNT (TrueType and OpenType) container structure: the table directory, the TrueType input
 // checks the WOFF2 codecs need, and reassembly with valid checksums.
 
+/** An SFNT table tag: four printable ASCII characters. */
+export const TABLE_TAG = /^[\x20-\x7e]{4}$/;
+
 export interface TableRecord {
   tag: string;
   offset: number;
@@ -41,7 +44,7 @@ export function checkTrueType(font: Uint8Array): void {
   const tables = new Map<string, { length: number; offset: number }>();
   for (const { length, offset, tag } of tableRecords(font)) {
     if (
-      !/^[\x20-\x7e]{4}$/.test(tag) ||
+      !TABLE_TAG.test(tag) ||
       tables.has(tag) ||
       offset % 4 ||
       offset < directoryEnd ||
