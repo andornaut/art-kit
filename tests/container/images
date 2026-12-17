@@ -1,2 +1,4 @@
-NODE_IMAGE=node:24.24.0
+# The Node image tag is the version in the repository's .nvmrc.
+node_version=$(<"${checkout}/.nvmrc")
+NODE_IMAGE=node:${node_version#v}
 SHELLCHECK_IMAGE=koalaman/shellcheck:v0.12.0

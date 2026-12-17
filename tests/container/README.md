@@ -2,9 +2,9 @@
 
 - `check-stock ACTION` runs `check`, `lint`, `test` or `build` for Make and CI.
 - `stock` is the shared container library, copied verbatim; do not edit it here.
-- `images` pins the stock Node and ShellCheck images.
+- `images` names the stock images: Node at the version in the repository's `.nvmrc` and a pinned ShellCheck.
 - `load` waits until the one-minute load is below 20 before each container start.
-- `node ACTION` installs the dependencies and runs the Node phases through `check-node.mts` in one container.
+- `node ACTION` installs `node/package-lock.json` with `npm ci` and runs the Node phases through `check-node.mts` in one container.
 - `markdown` installs this directory's locked Markdown tools and lints.
 
 The lockfile installs `markdownlint-cli2@0.24.2` with patched versions of

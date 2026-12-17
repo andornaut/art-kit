@@ -11,7 +11,6 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = realpathSync(fileURLToPath(new URL("..", import.meta.url)));
-const NODE_IMAGE = "node:24.24.0";
 
 class Failure extends Error {
   readonly code: number;
@@ -111,6 +110,15 @@ function revision(): string {
   return git(["rev-parse", "HEAD"]).trim();
 }
 
+/** The stock Node image for the version in the contents of an .nvmrc file. */
+function nodeImage(nvmrc: string): string {
+  const version = nvmrc.trim().replace(/^v/, "");
+  if (!/^\d+\.\d+\.\d+$/.test(version)) {
+    throw new Failure(".nvmrc must name an exact Node version");
+  }
+  return `node:${version}`;
+}
+
 // Containers
 
 const containers = new Set<string>();
@@ -120,6 +128,7 @@ interface Container {
 }
 
 interface ContainerSpec {
+  image: string;
   network: "none" | "bridge";
   /** [host source, container target] pairs, each bound read-only with its group added. */
   mounts?: ReadonlyArray<readonly [string, string]>;
@@ -184,7 +193,7 @@ async function withContainer(
       "run",
       "--detach",
       ...policyArguments(spec, name),
-      NODE_IMAGE,
+      spec.image,
       "sleep",
       "infinity",
     ]);
@@ -259,6 +268,7 @@ async function pack(dependencyPath: string, outputPath: string): Promise<void> {
   const output = emptyOutput(outputPath);
   const commit = revision();
   const spec: ContainerSpec = {
+    image: nodeImage(git(["show", `${commit}:.nvmrc`])),
     network: "none",
     env: { npm_config_cache: "/tmp/npm-cache" },
     mounts: [[dependencies, "/deps"]],
@@ -284,20 +294,18 @@ async function pack(dependencyPath: string, outputPath: string): Promise<void> {
 
 async function provision(outputPath: string): Promise<void> {
   const output = emptyOutput(outputPath);
-  const descriptor: {
-    devDependencies: Record<string, string>;
-    peerDependencies: Record<string, string>;
-  } = JSON.parse(readFileSync(join(root, "node/package.json"), "utf8"));
-  const manifest = JSON.stringify({
-    private: true,
-    dependencies: { ...descriptor.devDependencies, ...descriptor.peerDependencies },
-  });
-  await withContainer({ network: "bridge" }, "art-kit-provision", async (container) => {
+  const spec: ContainerSpec = {
+    image: nodeImage(readFileSync(join(root, ".nvmrc"), "utf8")),
+    network: "bridge",
+  };
+  await withContainer(spec, "art-kit-provision", async (container) => {
     await exec({}, container, ["mkdir", "/tmp/tools"]);
-    await writeFile(container, "/tmp/tools/package.json", manifest);
+    const read = (name: string): string => readFileSync(join(root, "node", name), "utf8");
+    await writeFile(container, "/tmp/tools/package.json", read("package.json"));
+    await writeFile(container, "/tmp/tools/package-lock.json", read("package-lock.json"));
     await exec({ workdir: "/tmp/tools" }, container, [
       "npm",
-      "install",
+      "ci",
       "--ignore-scripts",
       "--no-audit",
       "--no-fund",

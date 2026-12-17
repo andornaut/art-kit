@@ -24,7 +24,8 @@ node --input-type=module -e 'import { Grid } from "@andornaut/art-kit/build/grid
 ```
 
 The smoke check prints `function`. See the [installation guide](docs/guides/installation-and-releases.md)
-for verifying release checksums, pinning the dependency, and upgrading.
+for verifying release checksums and pinning the dependency, and the
+[release notes](https://github.com/andornaut/art-kit/releases) for upgrading.
 
 <a name="boundaries"></a>
 <a name="pixel-frames-and-images"></a>

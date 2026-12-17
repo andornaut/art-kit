@@ -6,15 +6,8 @@ case "$1" in
     *) exit 2 ;;
 esac
 mkdir -p /scratch/tools
-node --input-type=module -e '
-    import { readFileSync, writeFileSync } from "node:fs";
-    const p = JSON.parse(readFileSync("node/package.json", "utf8"));
-    writeFileSync("/scratch/tools/package.json", JSON.stringify({
-        private: true,
-        dependencies: { ...p.devDependencies, ...p.peerDependencies },
-    }));
-'
-npm install --prefix /scratch/tools --ignore-scripts --no-audit --no-fund --maxsockets=1 >&2
+cp node/package.json node/package-lock.json /scratch/tools/
+npm ci --prefix /scratch/tools --ignore-scripts --no-audit --no-fund --maxsockets=1 >&2
 (cd /scratch/tools/node_modules/skia-canvas && node lib/prebuild.mjs download) >&2
 for mode in $modes; do
     node tests/container/check-node.mts "$mode"
