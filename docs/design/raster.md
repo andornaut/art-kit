@@ -30,3 +30,4 @@ Reference: [Pixel frames and images](../reference/api-reference.md#pixel-frames-
 | ak-0083 | Export raster.clone                                                       | [ak-0083.md](../work/ak-0083.md) |
 | ak-0094 | Remove the empty RGBA comparison options argument                         | [ak-0094.md](../work/ak-0094.md) |
 | ak-0097 | Reuse blank image allocation in raster resampling                         | [ak-0097.md](../work/ak-0097.md) |
+| ak-0104 | Copy Buffer data in clone and bound atlas blits                           | [ak-0104.md](../work/ak-0104.md) |
