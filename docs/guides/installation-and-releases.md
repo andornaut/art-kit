@@ -8,7 +8,7 @@ example version below with the selected version. The commands read the commit of
 from the repository with `git ls-remote`.
 
 ```sh
-version=0.42.0
+version=0.43.0
 source_commit=$(git ls-remote https://github.com/andornaut/art-kit.git "refs/tags/v$version^{}" | cut -f1)
 test -n "$source_commit" &&
   sha256sum -c SHA256SUMS &&

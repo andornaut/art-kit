@@ -17,7 +17,7 @@ Use it to declare asset inputs and outputs, validate shipped assets, and rebuild
 Use Node 24.22.2 or newer. In your project, install the pinned release and its required peers.
 
 ```sh
-version=0.42.0
+version=0.43.0
 npm install "https://github.com/andornaut/art-kit/releases/download/v$version/art-kit-$version.tgz" \
   pngjs@7.0.0 @jsquash/webp@1.5.0
 node --input-type=module -e 'import { Grid } from "@andornaut/art-kit/build/grid"; console.log(typeof Grid)'
