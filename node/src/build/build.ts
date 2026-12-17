@@ -5,6 +5,7 @@ import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import {
+  ArtValidationError,
   buildOrder,
   type BuildSets,
   type ModuleDirectory,
@@ -16,6 +17,7 @@ import {
   type Changes,
   compareSnapshots,
   formatChanges,
+  missingPaths,
   snapshot,
   unclaimedFiles,
 } from "./snapshot.js";
@@ -31,7 +33,10 @@ export {
 } from "./sets.js";
 export type { BuildValidation } from "./validation.js";
 
-/** Files and directories to snapshot before and after the rebuild. */
+/**
+ * Files and directories to snapshot before and after the rebuild. Each must exist after the
+ * rebuild.
+ */
 export interface BuildCheck {
   readonly paths: readonly string[];
   /**
@@ -168,11 +173,7 @@ export async function execute(
   options: BuildOptions,
   selected?: readonly string[],
 ): Promise<BuildResult> {
-  const { check, sets } = options;
-  if (check && "index" in check && check.index === true) {
-    throw new RangeError("check.index has been removed");
-  }
-  return executeOrder(options, buildOrder(sets, selected));
+  return executeOrder(options, buildOrder(options.sets, selected));
 }
 
 async function executeOrder(options: BuildOptions, order: readonly string[]): Promise<BuildResult> {
@@ -193,6 +194,12 @@ async function executeOrder(options: BuildOptions, order: readonly string[]): Pr
   log(`built ${order.length} set${order.length === 1 ? "" : "s"} in ${seconds}s`);
   if (!check || !before) {
     return { order };
+  }
+  const missing = await missingPaths(check.paths);
+  if (missing.length) {
+    throw new RangeError(
+      missing.map((path) => `Check path ${path} must exist after the rebuild`).join("; "),
+    );
   }
   const after = await snapshot(check.paths);
   const claimed = [
@@ -215,12 +222,14 @@ async function executeOrder(options: BuildOptions, order: readonly string[]): Pr
 const HELP: ReadonlySet<string> = new Set(["--help", "-h"]);
 
 /**
- * Command line wrapper for `[--check] [SET...]` and optional committed-art validation. A sole
- * `--help` or `-h` prints `usage` (or a
- * default line) to `log` and returns 0. Otherwise it runs `checkSets`, then the builds, and returns
- * the exit status: 0 on success, 1 when a self-check fails, a build fails, the check finds
- * differences or the build configuration is invalid, and 2 on a usage error (an unknown option or set, or
- * `--check` without `check` paths). Other errors propagate.
+ * Command line wrapper for `[--check] [SET...]` and the committed-art validation modes. A sole
+ * `--help` or `-h` prints `usage` (or a default line) to `log` and returns 0. Otherwise it runs
+ * `checkSets`, then the builds or the validation mode, and returns the exit status: 0 on success;
+ * 1 when a self-check fails, a build fails, the check finds differences or a missing check path,
+ * committed-art validation fails or the configuration is invalid (including `validation` without
+ * `check`); and 2 on a usage error (an unknown option or set, set names after a validation mode,
+ * or `--check` without `check` paths). Other errors, including an incomplete output rollback,
+ * propagate with their stack.
  */
 export async function buildCommand(
   options: CommandOptions,
@@ -245,27 +254,25 @@ export async function buildCommand(
       mode === "--regenerate" ||
       mode === "--regenerate-all"
     ) {
-      if (!validation || !check) {
+      if (!validation) {
         throw new UsageError(`unknown option ${mode}`);
+      }
+      if (!check) {
+        throw new RangeError("validation needs check paths");
       }
       if (argv.length !== 1) {
         throw new UsageError(`${mode} takes no set arguments`);
       }
-      try {
-        await validateOrRegenerate(
-          validation,
-          check.paths,
-          check.static ?? [],
-          options.sets,
-          mode,
-          log,
-          (order) => executeOrder({ log, sets: options.sets }, order),
-        );
-        return 0;
-      } catch (caught) {
-        error(caught instanceof Error ? caught.message : String(caught));
-        return 1;
-      }
+      await validateOrRegenerate(
+        validation,
+        check.paths,
+        check.static ?? [],
+        options.sets,
+        mode,
+        log,
+        (order) => executeOrder({ log, sets: options.sets }, order),
+      );
+      return 0;
     }
     const option = named.find((arg) => arg.startsWith("-"));
     if (option !== undefined) {
@@ -298,7 +305,7 @@ export async function buildCommand(
       error(caught.message);
       return 1;
     }
-    if (caught instanceof RangeError) {
+    if (caught instanceof RangeError || caught instanceof ArtValidationError) {
       error(caught.message);
       return 1;
     }

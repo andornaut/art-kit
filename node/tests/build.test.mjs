@@ -192,14 +192,9 @@ const checks = [
       await writeFile(join(dir, "out", "a-new.txt"), "new");
       await rm(join(dir, "out", "nested", "gone.txt"));
       await writeFile(join(dir, "single.txt"), "two");
-      await writeFile(join(dir, "missing.txt"), "created");
     },
     changes: (dir) => ({
-      added: [
-        join(dir, "missing.txt"),
-        join(dir, "out", "a-new.txt"),
-        join(dir, "out", "b-new.txt"),
-      ],
+      added: [join(dir, "out", "a-new.txt"), join(dir, "out", "b-new.txt")],
       removed: [join(dir, "out", "nested", "gone.txt")],
       changed: [join(dir, "out", "edit.txt"), join(dir, "single.txt")],
     }),
@@ -218,7 +213,7 @@ for (const { changes, edit, name } of checks) {
   test(`runBuilds check: ${name}`, async (t) => {
     const dir = await scratch(t);
     const sets = { only: { build: () => edit(dir) } };
-    const check = { paths: [join(dir, "out"), join(dir, "single.txt"), join(dir, "missing.txt")] };
+    const check = { paths: [join(dir, "out"), join(dir, "single.txt")] };
     const run = runBuilds({ sets, check, log: () => {} });
     if (!changes) {
       assert.deepEqual((await run).changes, { added: [], removed: [], changed: [] });
@@ -231,6 +226,21 @@ for (const { changes, edit, name } of checks) {
     });
   });
 }
+
+test("the check names a path still missing after the rebuild, not one it created", async (t) => {
+  const dir = await scratch(t);
+  const created = join(dir, "created.txt");
+  const missing = join(dir, "mistyped");
+  const sets = { only: { build: () => writeFile(created, "new") } };
+  const message = `Check path ${missing} must exist after the rebuild`;
+  const check = { paths: [join(dir, "out"), created, missing] };
+  await assert.rejects(runBuilds({ check, log: () => {}, sets }), { message, name: "RangeError" });
+  await rm(created);
+  const errors = [];
+  const options = { check, error: (line) => errors.push(line), log: () => {}, sets };
+  assert.equal(await buildCommand(options, ["--check"]), 1);
+  assert.deepEqual(errors, [message]);
+});
 
 const commands = [
   { name: "no arguments builds every set", argv: [], status: 0, ran: ["a", "b", "c"], errors: [] },
@@ -560,25 +570,6 @@ test("nodeBuild failures become a BuildError naming the set", async (t) => {
     assert.equal(caught.message, "broken build failed: exit 1");
     return true;
   });
-});
-
-test("checked builds reject the removed index mode before running any set", async () => {
-  const ran = [];
-  const errors = [];
-  const options = {
-    check: { index: true, paths: [] },
-    error: (line) => errors.push(line),
-    log: () => {},
-    sets: table([["only"]], ran),
-  };
-
-  await assert.rejects(runBuilds(options), {
-    message: "check.index has been removed",
-    name: "RangeError",
-  });
-  assert.equal(await buildCommand(options, ["--check"]), 1);
-  assert.deepEqual(errors, ["check.index has been removed"]);
-  assert.deepEqual(ran, []);
 });
 
 test("outputs check fails on files no set output or static entry claims", async (t) => {

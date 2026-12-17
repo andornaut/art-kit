@@ -234,7 +234,7 @@ test("exact hand-kept derived inputs reseal independently of producer runs", asy
   assert.match(await run("--regenerate", 1), /Static or retired art changed/);
   assert.equal(await readFile(manifest, "utf8"), scoped);
   await rm(handKept);
-  assert.match(await run("--validate", 1), /Missing declared art input|ENOENT/);
+  assert.match(await run("--validate", 1), /Missing fingerprint path "output\/hand-kept\.txt"/);
 });
 
 test("invalid derived declarations and keys fail before launching any producer", async (t) => {

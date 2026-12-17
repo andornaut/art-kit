@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { lstat, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { byCodeUnit } from "./sets.js";
+import { ArtValidationError, byCodeUnit } from "./sets.js";
 
 /** Require a canonical checkout-relative path with slash separators. */
 export function checkFingerprintPath(path: string): void {
@@ -13,7 +13,7 @@ export function checkFingerprintPath(path: string): void {
     /^[A-Za-z]:/.test(path) ||
     path.split("/").some((part) => part === "" || part === "." || part === "..")
   ) {
-    throw new Error(`Invalid fingerprint path ${JSON.stringify(path)}`);
+    throw new ArtValidationError(`Invalid fingerprint path ${JSON.stringify(path)}`);
   }
 }
 
@@ -40,7 +40,7 @@ export async function fingerprintFiles(
       for (const entry of await readdir(absolutePath, { encoding: "buffer" })) {
         const name = entry.toString("utf8");
         if (!Buffer.from(name).equals(entry)) {
-          throw new Error(
+          throw new ArtValidationError(
             `Invalid filename encoding under fingerprint path ${JSON.stringify(path)}`,
           );
         }
@@ -53,7 +53,7 @@ export async function fingerprintFiles(
       const bytes = await readFile(absolutePath);
       fingerprints.set(path, createHash("sha256").update(bytes).digest("hex"));
     } else {
-      throw new Error(
+      throw new ArtValidationError(
         `Fingerprint path is neither a regular file nor a directory: ${JSON.stringify(path)}`,
       );
     }
@@ -69,7 +69,7 @@ export async function fingerprintFiles(
         // eslint-disable-next-line no-await-in-loop
         const stat = await lstat(join(root, ancestor));
         if (!stat.isDirectory()) {
-          throw new Error(
+          throw new ArtValidationError(
             `Fingerprint path ancestor is not a directory: ${JSON.stringify(ancestor)}`,
           );
         }
@@ -77,8 +77,13 @@ export async function fingerprintFiles(
       // eslint-disable-next-line no-await-in-loop
       await scan(path);
     } catch (error) {
-      if (!allowMissing || (error as NodeJS.ErrnoException).code !== "ENOENT") {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
         throw error;
+      }
+      if (!allowMissing) {
+        throw new ArtValidationError(`Missing fingerprint path ${JSON.stringify(path)}`, {
+          cause: error,
+        });
       }
     }
   }

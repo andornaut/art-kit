@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 
 import { checkFingerprintPath, fingerprintFiles } from "./fingerprints.js";
 import { withFreshOutputs, withOutputTransaction } from "./outputTransaction.js";
-import { buildOrder, type BuildSets, byCodeUnit } from "./sets.js";
+import { ArtValidationError, buildOrder, type BuildSets, byCodeUnit } from "./sets.js";
 import { compareSnapshots } from "./snapshot.js";
 
 /** Committed-art evidence for an existing build runner. Paths are checkout-relative. */
@@ -71,12 +71,14 @@ function declarations(
   const writers = new Map<string, string[]>();
   const order = buildOrder(sets);
   if (!order.length || !inputPaths.length || !outputPaths.length) {
-    throw new Error("Art validation requires sets, input paths and output paths");
+    throw new ArtValidationError("Art validation requires sets, input paths and output paths");
   }
   for (const name of order) {
     const { derivedInput, inputs, outputs } = sets[name];
     if (!inputs || !outputs?.length) {
-      throw new Error(`Art validation set ${name} must declare inputs and output files`);
+      throw new ArtValidationError(
+        `Art validation set ${name} must declare inputs and output files`,
+      );
     }
     inputClaims.push(...inputs);
     if (derivedInput !== undefined) {
@@ -88,7 +90,7 @@ function declarations(
         new Set(paths).size !== paths.length ||
         typeof read !== "function"
       ) {
-        throw new Error(`Invalid derived art input for set ${name}`);
+        throw new ArtValidationError(`Invalid derived art input for set ${name}`);
       }
       for (const path of paths) {
         checkFingerprintPath(path);
@@ -96,7 +98,9 @@ function declarations(
           !staticPaths.includes(path) &&
           (covered(path, outputPaths) || outputPaths.some((output) => within(output, path)))
         ) {
-          throw new Error(`Derived art input ${path} for set ${name} overlaps output scan paths`);
+          throw new ArtValidationError(
+            `Derived art input ${path} for set ${name} overlaps output scan paths`,
+          );
         }
         derivedPaths.push(path);
       }
@@ -104,7 +108,7 @@ function declarations(
     for (const output of outputs) {
       const owners = writers.get(output) ?? [];
       if (owners.includes(name)) {
-        throw new Error(`Duplicate output ${output} in set ${name}`);
+        throw new ArtValidationError(`Duplicate output ${output} in set ${name}`);
       }
       owners.push(name);
       writers.set(output, owners);
@@ -119,26 +123,28 @@ function declarations(
     ...writers.keys(),
   ].forEach(checkFingerprintPath);
   if (covered(manifest, [...inputPaths, ...outputPaths])) {
-    throw new Error("Art validation manifest must be outside input and output scan paths");
+    throw new ArtValidationError(
+      "Art validation manifest must be outside input and output scan paths",
+    );
   }
   for (const input of [...inputClaims, ...derivedPaths]) {
     if (!covered(input, inputPaths)) {
-      throw new Error(`Input ${input} is outside input scan paths`);
+      throw new ArtValidationError(`Input ${input} is outside input scan paths`);
     }
   }
   for (const path of [...staticPaths, ...writers.keys()]) {
     if (!covered(path, outputPaths)) {
-      throw new Error(`Output ${path} is outside output scan paths`);
+      throw new ArtValidationError(`Output ${path} is outside output scan paths`);
     }
   }
   for (const [path, owners] of writers) {
     if (covered(path, staticPaths)) {
-      throw new Error(`Generated output ${path} is also static`);
+      throw new ArtValidationError(`Generated output ${path} is also static`);
     }
     const shared = Object.hasOwn(sharedOutputs, path) ? sharedOutputs[path] : undefined;
     if (owners.length > 1 || shared) {
       if (owners.length < 2 || !shared || sorted(owners).join("\0") !== sorted(shared).join("\0")) {
-        throw new Error(
+        throw new ArtValidationError(
           `Art validation needs exact shared writers for ${path}: ${owners.join(", ")}`,
         );
       }
@@ -146,19 +152,19 @@ function declarations(
   }
   for (const path of Object.keys(sharedOutputs)) {
     if (!writers.has(path)) {
-      throw new Error(`Shared output ${path} is not declared by any set`);
+      throw new ArtValidationError(`Shared output ${path} is not declared by any set`);
     }
   }
   for (const name of order) {
     const { needs = [], needsOutputs = {} } = sets[name];
     for (const [upstream, paths] of Object.entries(needsOutputs)) {
       if (!needs.includes(upstream) || !paths.length || new Set(paths).size !== paths.length) {
-        throw new Error(`Invalid watched art outputs for ${name} from ${upstream}`);
+        throw new ArtValidationError(`Invalid watched art outputs for ${name} from ${upstream}`);
       }
       for (const path of paths) {
         checkFingerprintPath(path);
         if (!writers.get(path)?.includes(upstream)) {
-          throw new Error(`Watched art output ${path} is not written by ${upstream}`);
+          throw new ArtValidationError(`Watched art output ${path} is not written by ${upstream}`);
         }
       }
     }
@@ -232,25 +238,25 @@ async function captureFiles(
   const outputFiles = [...outputs.keys()];
   for (const input of inputFiles) {
     if (!covered(input, claims)) {
-      throw new Error(`Unclaimed art input ${input}`);
+      throw new ArtValidationError(`Unclaimed art input ${input}`);
     }
   }
   for (const input of claims) {
     if (!inputFiles.some((path) => within(path, input))) {
-      throw new Error(`Missing declared art input ${input}`);
+      throw new ArtValidationError(`Missing declared art input ${input}`);
     }
   }
   for (const output of outputFiles) {
     if (!writers.has(output) && !covered(output, staticPaths)) {
-      throw new Error(`Unclaimed art output ${output}`);
+      throw new ArtValidationError(`Unclaimed art output ${output}`);
     }
   }
   for (const path of staticPaths) {
     if (!outputFiles.some((output) => within(output, path))) {
-      throw new Error(`Missing static art path ${path}`);
+      throw new ArtValidationError(`Missing static art path ${path}`);
     }
     if (derivedPaths.includes(path) && !outputs.has(path)) {
-      throw new Error(`Static derived art input must name a file: ${path}`);
+      throw new ArtValidationError(`Static derived art input must name a file: ${path}`);
     }
   }
   for (const path of writers.keys()) {
@@ -266,7 +272,7 @@ async function captureFiles(
       return undefined;
     });
     if (stat) {
-      throw new Error(`Art output must be a regular file: ${path}`);
+      throw new ArtValidationError(`Art output must be a regular file: ${path}`);
     }
   }
   return { contract, inputs, outputs, schema: 1, sets: setContracts };
@@ -288,7 +294,9 @@ async function captureDerivedInputs(sets: BuildSets): Promise<Fingerprints> {
       fingerprints.set(name, digest(JSON.stringify(key)));
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
-      throw new Error(`Cannot read derived art input for set ${name}: ${detail}`, { cause: error });
+      throw new ArtValidationError(`Cannot read derived art input for set ${name}: ${detail}`, {
+        cause: error,
+      });
     }
   }
   return fingerprints;
@@ -300,7 +308,7 @@ function hexDigest(value: unknown): value is string {
 
 function parseFingerprints(input: unknown, keys: "paths" | "sets" = "paths"): Fingerprints {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
-    throw new Error("Expected art fingerprint object");
+    throw new ArtValidationError("Expected art fingerprint object");
   }
   const map = new Map<string, string>();
   for (const [path, hash] of Object.entries(input)) {
@@ -308,7 +316,7 @@ function parseFingerprints(input: unknown, keys: "paths" | "sets" = "paths"): Fi
       checkFingerprintPath(path);
     }
     if (!hexDigest(hash)) {
-      throw new Error(`Invalid art fingerprint for ${path}`);
+      throw new ArtValidationError(`Invalid art fingerprint for ${path}`);
     }
     map.set(path, hash);
   }
@@ -321,9 +329,15 @@ async function readReceipt(root: string, manifest: string): Promise<Receipt | un
     return undefined;
   }
   if (!paths.has(manifest)) {
-    throw new Error(`Art validation manifest must be a file: ${manifest}`);
+    throw new ArtValidationError(`Art validation manifest must be a file: ${manifest}`);
   }
-  const data: unknown = JSON.parse(await readFile(join(root, manifest), "utf8"));
+  const text = await readFile(join(root, manifest), "utf8");
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch (error) {
+    throw new ArtValidationError("Invalid art validation manifest", { cause: error });
+  }
   if (
     !data ||
     typeof data !== "object" ||
@@ -335,7 +349,7 @@ async function readReceipt(root: string, manifest: string): Promise<Receipt | un
     !("outputs" in data) ||
     !("sets" in data)
   ) {
-    throw new Error("Invalid art validation manifest");
+    throw new ArtValidationError("Invalid art validation manifest");
   }
   return {
     contract: data.contract,
@@ -388,7 +402,7 @@ function directlyAffectedSets(
       }
     }
     if (!matched) {
-      throw new Error(
+      throw new ArtValidationError(
         `Art input no longer has a consumer: ${path}; use --regenerate-all after review`,
       );
     }
@@ -396,7 +410,7 @@ function directlyAffectedSets(
   for (const path of outputs) {
     const owners = config.writers.get(path);
     if (!owners) {
-      throw new Error(
+      throw new ArtValidationError(
         `Static or retired art changed at ${path}; use --regenerate-all after review`,
       );
     }
@@ -521,7 +535,9 @@ export async function validateOrRegenerate(
   const lock = join(root, `${manifest}.lock`);
   await mkdir(lock).catch((error: NodeJS.ErrnoException) => {
     if (error.code === "EEXIST") {
-      throw new Error(`Art regeneration already holds ${manifest}.lock`, { cause: error });
+      throw new ArtValidationError(`Art regeneration already holds ${manifest}.lock`, {
+        cause: error,
+      });
     }
     throw error;
   });
@@ -535,7 +551,7 @@ export async function validateOrRegenerate(
 async function verifyReceiptPath(root: string, manifest: string): Promise<void> {
   const paths = await fingerprintFiles(root, [manifest], true);
   if (paths.size && !paths.has(manifest)) {
-    throw new Error(`Art validation manifest must be a file: ${manifest}`);
+    throw new ArtValidationError(`Art validation manifest must be a file: ${manifest}`);
   }
 }
 
@@ -558,7 +574,9 @@ async function runValidation(
   } else {
     const prior = await readReceipt(root, manifest);
     if (!prior || prior.contract !== config.contract) {
-      throw new Error("Art declarations lack matching evidence; review and use --regenerate-all");
+      throw new ArtValidationError(
+        "Art declarations lack matching evidence; review and use --regenerate-all",
+      );
     }
     recorded = prior;
     const inputs = changedPaths(prior.inputs, before.inputs).filter(
@@ -623,7 +641,7 @@ async function runValidation(
       log(`Affected art sets: ${order.join(", ")}`);
     }
     if (mode === "--validate") {
-      throw new Error("Art validation is stale; use --regenerate");
+      throw new ArtValidationError("Art validation is stale; use --regenerate");
     }
   }
 
@@ -632,27 +650,29 @@ async function runValidation(
     const derivedInputs = await captureDerivedInputs(config.sets);
     const after = await captureFiles(root, config);
     if (changedPaths(before.inputs, after.inputs).length) {
-      throw new Error("Art inputs changed during regeneration");
+      throw new ArtValidationError("Art inputs changed during regeneration");
     }
     const changedDerivedInputs = changedPaths(derivedBefore, derivedInputs);
     if (changedDerivedInputs.length) {
-      throw new Error(
+      throw new ArtValidationError(
         `Derived art inputs changed during regeneration: ${changedDerivedInputs.join(", ")}`,
       );
     }
     for (const path of config.writers.keys()) {
       if (!after.outputs.has(path)) {
-        throw new Error(`Missing generated art output ${path}`);
+        throw new ArtValidationError(`Missing generated art output ${path}`);
       }
     }
     for (const path of changedPaths(before.outputs, after.outputs)) {
       if (unchanged?.has(path)) {
-        throw new Error(
+        throw new ArtValidationError(
           `Regeneration changed a watched art output after its consumer was skipped: ${path}`,
         );
       }
       if (!config.writers.get(path)?.some((set) => built.has(set))) {
-        throw new Error(`Regeneration changed output outside the selected sets: ${path}`);
+        throw new ArtValidationError(
+          `Regeneration changed output outside the selected sets: ${path}`,
+        );
       }
     }
     await writeReceipt(root, manifest, { ...after, derivedInputs });

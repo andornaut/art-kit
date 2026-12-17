@@ -1,5 +1,5 @@
 // The byte-snapshot check: SHA-256 digests of the files under the check paths, and the
-// differences between two snapshots. Only snapshot reads the file system.
+// differences between two snapshots. Only snapshot and missingPaths read the file system.
 import { createHash } from "node:crypto";
 import { lstat, readdir, readFile, readlink } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
@@ -57,6 +57,23 @@ export async function snapshot(paths: readonly string[]): Promise<ReadonlyMap<st
     await snapshotInto(path, into);
   }
   return into;
+}
+
+/** The given paths that do not exist, in order. A symbolic link counts as existing. */
+export async function missingPaths(paths: readonly string[]): Promise<string[]> {
+  const missing: string[] = [];
+  for (const path of paths) {
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      await lstat(path);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+        throw error;
+      }
+      missing.push(path);
+    }
+  }
+  return missing;
 }
 
 /** The paths added, removed and changed from `before` to `after`, each sorted. */

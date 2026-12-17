@@ -1,6 +1,8 @@
 import { lstat, mkdir, mkdtemp, rename, rm, unlink } from "node:fs/promises";
 import { basename, dirname, join, posix, resolve } from "node:path";
 
+import { ArtValidationError } from "./sets.js";
+
 async function statWithin(root: string, path: string) {
   const parts = path.split("/");
   let current = root;
@@ -10,7 +12,7 @@ async function statWithin(root: string, path: string) {
       // eslint-disable-next-line no-await-in-loop
       const stat = await lstat(current);
       if (!stat.isDirectory()) {
-        throw new Error(`Art path ancestor must be a directory: ${current}`);
+        throw new ArtValidationError(`Art path ancestor must be a directory: ${current}`);
       }
     }
     return await lstat(join(current, parts[parts.length - 1]));
@@ -28,7 +30,7 @@ async function regularFileExists(root: string, path: string): Promise<boolean> {
     return false;
   }
   if (!stat.isFile()) {
-    throw new Error(`Art path must be a regular file: ${path}`);
+    throw new ArtValidationError(`Art path must be a regular file: ${path}`);
   }
   return true;
 }
@@ -79,7 +81,7 @@ export async function withOutputTransaction<T>(
       stat.dev !== originalDirectory.dev ||
       stat.ino !== originalDirectory.ino
     ) {
-      throw new Error(`Art output backup directory changed: ${directory}`);
+      throw new ArtValidationError(`Art output backup directory changed: ${directory}`);
     }
   }
 
@@ -95,7 +97,7 @@ export async function withOutputTransaction<T>(
     const { relativeDirectory } = current;
     const backup = `${relativeDirectory}/${path}`;
     if (!(await regularFileExists(checkout, backup))) {
-      throw new Error(`Missing art output backup: ${backup}`);
+      throw new ArtValidationError(`Missing art output backup: ${backup}`);
     }
     const file = join(checkout, path);
     await mkdir(dirname(file), { recursive: true });
@@ -123,7 +125,7 @@ export async function withOutputTransaction<T>(
         const destination = `${savedIn.relativeDirectory}/${path}`;
         // eslint-disable-next-line no-await-in-loop
         if (await statWithin(checkout, destination)) {
-          throw new Error(`Art output backup already exists: ${destination}`);
+          throw new ArtValidationError(`Art output backup already exists: ${destination}`);
         }
         const file = join(checkout, destination);
         // eslint-disable-next-line no-await-in-loop

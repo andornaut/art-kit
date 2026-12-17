@@ -6,13 +6,13 @@
 
 `build` runs a game's art build sets one at a time. The module uses only Node built-ins and spawns a process only for a `nodeBuild` step.
 
-| Export                                                                                            | Contract                                                                                                                                                                                                                  |
-| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BuildSets`                                                                                       | Set name to `{ build, needs?, outputs?, inputs?, derivedInput?, needsOutputs? }`. See [committed art validation](#committed-art-validation) for input and output declarations.                                            |
-| `buildOrder(sets, selected?)`                                                                     | Each set after its needs, ties in declaration order. Selected sets run with everything downstream, not their needs. Unknown needs and cycles throw `RangeError`; unknown selected names throw an error named `UsageError` |
-| `check: { paths, outputs?, static? }`                                                             | SHA-256 before/after snapshot under each path (symlinks by target). Changes or unclaimed files throw `CheckError` with sorted `{ added, changed, removed, unclaimed? }` lists.                                            |
-| `nodeBuild({ directory }, set)`                                                                   | A build step running `node <directory>/<set>.ts build` with `process.execPath` and inherited stdio; throws `exit <status>` or `signal <name>`                                                                             |
-| `buildCommand({ sets, check?, validation?, strictOrder?, modules?, usage?, log?, error? }, argv)` | Runs `[--check] [SET...]` or a [receipt command](#command-line). Returns 0 on success, 1 on check, build, or configuration failure, and 2 on usage errors.                                                                |
+| Export                                                                                            | Contract                                                                                                                                                                                                                                             |
+| ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BuildSets`                                                                                       | Set name to `{ build, needs?, outputs?, inputs?, derivedInput?, needsOutputs? }`. See [committed art validation](#committed-art-validation) for input and output declarations.                                                                       |
+| `buildOrder(sets, selected?)`                                                                     | Each set after its needs, ties in declaration order. Selected sets run with everything downstream, not their needs. Unknown needs and cycles throw `RangeError`; unknown selected names throw an error named `UsageError`                            |
+| `check: { paths, outputs?, static? }`                                                             | SHA-256 before/after snapshot under each path (symlinks by target). A path still missing after the rebuild throws `RangeError` naming it. Changes or unclaimed files throw `CheckError` with sorted `{ added, changed, removed, unclaimed? }` lists. |
+| `nodeBuild({ directory }, set)`                                                                   | A build step running `node <directory>/<set>.ts build` with `process.execPath` and inherited stdio; throws `exit <status>` or `signal <name>`                                                                                                        |
+| `buildCommand({ sets, check?, validation?, strictOrder?, modules?, usage?, log?, error? }, argv)` | Runs `[--check] [SET...]` or a [receipt command](#command-line). Returns 0 on success, 1 on check, build, validation or configuration failure, and 2 on usage errors. Other errors propagate with their stack.                                       |
 
 ### Self-checks
 
@@ -28,11 +28,16 @@ configured. With other arguments either help flag exits 2.
 `--check` must be the first argument and requires a configured `check`. Usage errors print the error and any supplied `usage` text through `error`, which defaults to stderr.
 
 `--validate`, `--plan`, `--regenerate` and `--regenerate-all` each require both `validation` and
-`check`. Pass the flag on its own, without set names.
+`check`. Without `validation` the flag is an unknown option (exit 2); with `validation` but no
+`check`, the command reports `validation needs check paths` and exits 1. Pass the flag on its
+own, without set names (exit 2 otherwise). Expected validation failures, such as stale evidence
+or an invalid declaration, print their message and exit 1. A failed producer exits 1 after its
+stack and message, as in a build. Unexpected errors, including an
+[incomplete rollback](#interrupted-regeneration), propagate with their stack.
 
 ### Check modes
 
-The snapshot check compares the tree before and after the rebuild without Git, so it works in a copy with no `.git`. It ignores differences that existed before the run and includes ignored files under the check paths: run it on a clean checkout to compare the rebuild with the committed outputs. Relative paths resolve against the working directory.
+The snapshot check compares the tree before and after the rebuild without Git, so it works in a copy with no `.git`. It ignores differences that existed before the run and includes ignored files under the check paths: run it on a clean checkout to compare the rebuild with the committed outputs. Relative paths resolve against the working directory. A check path may be missing before the rebuild, but one still missing afterwards fails the check with `Check path <path> must exist after the rebuild`, so a mistyped path cannot pass without checking anything.
 
 `outputs: true` catches stale outputs without Git: each set lists the files and directories it writes in `outputs`, and `static` lists hand-kept files under the check paths, such as a licence. After the rebuild, every file under the check paths must equal or sit inside one of them, or the check fails with it in `unclaimed`, printed as `!\tpath`. Every set's `outputs` count, selected or not, so a partial rebuild does not flag other sets' files. A file a set stopped writing therefore fails the check even though the rebuild left it unchanged. Nothing is deleted.
 
@@ -111,3 +116,27 @@ downstream work, including any `conditionalSets` that regeneration may skip.
   the corresponding source and generated files.
 
 Keep `--check` for a deliberate deterministic rebuild of selected sets or the whole tree.
+
+#### Interrupted regeneration
+
+`--regenerate` and `--regenerate-all` hold the directory `<manifest>.lock` beside the receipt
+for the whole run, so a second run fails with `Art regeneration already holds <manifest>.lock`.
+Before a producer replaces an output, the command moves the existing file into a
+`.art-output-backup-*` directory beside the receipt, at the same checkout-relative path. After
+writing the receipt it removes the backups. When a producer or a receipt check fails, it moves
+each backup back, deletes outputs that had no backup and removes the backup directory.
+
+Before restoring a file or removing the backup directory, the command checks that the directory
+is still the one it created, by device and inode, and otherwise fails with
+`Art output backup directory changed`. It never overwrites a file already in the backup
+(`Art output backup already exists`), and a restore whose backup file is gone fails with
+`Missing art output backup`. When a rollback cannot finish, the error includes
+`Art output rollback incomplete. Check backups at <directory>` and the backup directory stays.
+
+A run that is killed or loses power leaves the lock and any backup directory behind. To recover,
+make sure no regeneration is running, then:
+
+1. Move each file under `.art-output-backup-*` back to the same path relative to the checkout,
+   or restore committed outputs with `git restore`.
+2. Delete the backup directory and `<manifest>.lock`.
+3. Run `--validate`, and `--regenerate` if it reports stale evidence.

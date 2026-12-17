@@ -52,6 +52,14 @@ export class UsageError extends Error {
   override name = "UsageError";
 }
 
+/**
+ * An expected committed-art validation or regeneration failure, such as stale evidence, an invalid
+ * declaration or receipt, or a tripped output backup guard.
+ */
+export class ArtValidationError extends Error {
+  override name = "ArtValidationError";
+}
+
 export const byCodeUnit = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 const own = (sets: BuildSets, name: string): boolean => Object.hasOwn(sets, name);

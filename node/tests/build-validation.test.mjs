@@ -1,5 +1,16 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  stat,
+  utimes,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -469,4 +480,109 @@ test("a later write cannot invalidate an unchanged output used to skip a consume
   assert.equal(await file("output/terrain.txt"), "ground");
   assert.equal(await file("output/card.txt"), "caption");
   assert.deepEqual(await receipt(), before);
+});
+
+test("receipt modes report usage and configuration errors and propagate unexpected ones", async (t) => {
+  const { options, seal } = await fixture(t);
+  await seal();
+  const errors = [];
+  const command = { ...options, error: (line) => errors.push(line), usage: "USAGE" };
+  const unchecked = { ...command, check: undefined };
+  assert.equal(await buildCommand({ ...unchecked, validation: undefined }, ["--validate"]), 2);
+  assert.equal(await buildCommand(unchecked, ["--validate"]), 1);
+  assert.equal(await buildCommand(command, ["--plan", "tiles"]), 2);
+  assert.deepEqual(errors, [
+    "unknown option --validate",
+    "USAGE",
+    "validation needs check paths",
+    "--plan takes no set arguments",
+    "USAGE",
+  ]);
+  const bug = new TypeError("log failed");
+  const failing = {
+    ...command,
+    log: () => {
+      throw bug;
+    },
+  };
+  await assert.rejects(buildCommand(failing, ["--plan"]), bug);
+});
+
+async function backupDirectory() {
+  const entries = await readdir(".");
+  const [name] = entries.filter((entry) => entry.startsWith(".art-output-backup-"));
+  return name;
+}
+
+for (const fails of [false, true]) {
+  test(`a replaced backup directory is never ${fails ? "restored from" : "removed"}`, async (t) => {
+    const { options, run, seal } = await fixture(t);
+    const before = await seal();
+    await writeFile("inputs/caption.txt", "changed caption");
+    const build = options.sets.preview.build;
+    options.sets.preview.build = async () => {
+      const backup = await backupDirectory();
+      await rename(backup, "moved");
+      await cp("moved", backup, { recursive: true });
+      await build();
+      if (fails) {
+        throw new Error("producer failed");
+      }
+    };
+    const changed = /Art output backup directory changed: .*\.art-output-backup-/;
+    if (fails) {
+      await assert.rejects(buildCommand(options, ["--regenerate"]), (caught) => {
+        assert.match(caught.message, /producer failed\. Art output rollback incomplete\./);
+        assert.match(caught.errors[1].message, changed);
+        return true;
+      });
+      assert.deepEqual(await receipt(), before);
+    } else {
+      assert.match(await run("--regenerate", 1, ["preview"]), changed);
+      await run("--validate", 0);
+    }
+    assert.equal(await file(`${await backupDirectory()}/output/card.txt`), "caption");
+    assert.equal(await file("moved/output/card.txt"), "caption");
+  });
+}
+
+test("preparing an output never overwrites a file already in the backup", async (t) => {
+  const { options, run, seal } = await fixture(t);
+  options.sets.atlas.needsOutputs = { tiles: ["output/terrain.txt"] };
+  const before = await seal();
+  const build = options.sets.tiles.build;
+  options.sets.tiles.build = async () => {
+    await build();
+    await mkdir(`${await backupDirectory()}/output`, { recursive: true });
+    await writeFile(`${await backupDirectory()}/output/sheet.txt`, "planted");
+  };
+  await writeFile("inputs/ground.txt", "stone");
+  assert.match(
+    await run("--regenerate", 1, ["tiles"]),
+    /Art output backup already exists: \.art-output-backup-[^/]+\/output\/sheet\.txt/,
+  );
+  assert.equal(await file("output/terrain.txt"), "ground");
+  assert.equal(await file("output/sheet.txt"), "ground green");
+  assert.deepEqual(await receipt(), before);
+  assert.equal(await backupDirectory(), undefined);
+});
+
+test("a missing backup file stops the rollback and keeps the backup directory", async (t) => {
+  const { options, seal } = await fixture(t);
+  const before = await seal();
+  await writeFile("inputs/caption.txt", "changed caption");
+  options.sets.preview.build = async () => {
+    await rm(`${await backupDirectory()}/output/card.txt`);
+    throw new Error("producer failed");
+  };
+  await assert.rejects(buildCommand(options, ["--regenerate"]), (caught) => {
+    assert.match(caught.message, /rollback incomplete\. Check backups at .*\.art-output-backup-/);
+    assert.match(
+      caught.errors[1].message,
+      /Missing art output backup: \.art-output-backup-[^/]+\/output\/card\.txt/,
+    );
+    return true;
+  });
+  assert.deepEqual(await receipt(), before);
+  assert.notEqual(await backupDirectory(), undefined);
 });
