@@ -229,12 +229,10 @@ export async function buildCommand(
 ): Promise<number> {
   const { check, error = console.error, log = console.log, usage, validation } = options;
   if (argv.length === 1 && HELP.has(argv[0])) {
-    log(
-      usage ??
-        (validation
-          ? "Usage: [--check] [SET...] | --validate | --plan | --regenerate | --regenerate-all"
-          : "Usage: [--check] [SET...]"),
-    );
+    const selection = check ? "[--check] [SET...]" : "[SET...]";
+    const modes =
+      check && validation ? " | --validate | --plan | --regenerate | --regenerate-all" : "";
+    log(usage ?? `Usage: ${selection}${modes}`);
     return 0;
   }
   const checking = argv[0] === "--check";

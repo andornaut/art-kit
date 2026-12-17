@@ -470,7 +470,7 @@ const helps = [
     argv: ["--help"],
     usage: undefined,
     status: 0,
-    lines: ["Usage: [--check] [SET...]"],
+    lines: ["Usage: [SET...]"],
   },
   {
     name: "help ahead of the self-checks",
