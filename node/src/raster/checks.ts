@@ -1,5 +1,5 @@
 // Argument checks shared across the package; each throws RangeError naming the argument.
-import type { RgbaImage } from "./rgbaImage.js";
+import type { BlitExtrudedOptions, RgbaImage } from "./rgbaImage.js";
 import type { Plane, Point, Rect } from "./types.js";
 
 function checkInteger(value: number, name: string): void {
@@ -44,6 +44,42 @@ export function checkPlane(plane: Plane): void {
   checkSize(plane.height, "Plane height");
   if (plane.data.length !== plane.width * plane.height) {
     throw new RangeError("Plane data must hold width * height bytes");
+  }
+}
+
+function inside(rect: Rect, image: RgbaImage): boolean {
+  return (
+    rect.x >= 0 &&
+    rect.y >= 0 &&
+    rect.x + rect.width <= image.width &&
+    rect.y + rect.height <= image.height
+  );
+}
+
+// An extruded blit that reads only inside source and writes only inside target, so no pixel wraps
+// into another row. subject leads each message and targetName names target.
+export function checkBlit(
+  subject: string,
+  targetName: string,
+  { from, extrude, at, bounds = from }: BlitExtrudedOptions,
+  source: RgbaImage,
+  target: RgbaImage,
+): void {
+  const written = {
+    height: from.height + 2 * extrude,
+    width: from.width + 2 * extrude,
+    x: at.x - extrude,
+    y: at.y - extrude,
+  };
+  if (!inside(written, target)) {
+    throw new RangeError(`${subject} must be inside the ${targetName} with its extrude border`);
+  }
+  if (!inside(from, source)) {
+    throw new RangeError(`${subject} from must be inside the source image`);
+  }
+  const draws = written.width > 0 && written.height > 0;
+  if (!inside(bounds, source) || (draws && (bounds.width <= 0 || bounds.height <= 0))) {
+    throw new RangeError(`${subject} bounds must be a nonempty rect inside the source image`);
   }
 }
 

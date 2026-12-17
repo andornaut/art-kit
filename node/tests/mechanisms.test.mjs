@@ -136,6 +136,57 @@ test("extrusion clamps past offset bounds and leaves the destination margin clea
   );
 });
 
+test("blits outside the target or source throw RangeError before writing", () => {
+  const source = { width: 2, height: 2, data: Uint8Array.from(Array(16).fill(7)) };
+  const from = { x: 0, y: 0, width: 2, height: 2 };
+  const origin = { x: 0, y: 0 };
+  const outside = "Blit must be inside the target with its extrude border";
+  const outsideBounds = "Blit bounds must be a nonempty rect inside the source image";
+  for (const [options, message] of [
+    [{ from, extrude: 1, at: { x: 0, y: 1 } }, outside],
+    [{ from, extrude: 0, at: { x: 3, y: 0 } }, outside],
+    [{ from, extrude: 0, at: { x: 0, y: 3 } }, outside],
+    [
+      { from: { x: 1, y: 0, width: 2, height: 1 }, extrude: 0, at: origin },
+      "Blit from must be inside the source image",
+    ],
+    [{ from, extrude: 0, at: origin, bounds: { x: -1, y: 0, width: 2, height: 2 } }, outsideBounds],
+    [{ from, extrude: 0, at: origin, bounds: { x: 0, y: 0, width: 0, height: 2 } }, outsideBounds],
+  ]) {
+    const target = blankImage(4, 4);
+    assert.throws(() => blitExtruded(options, source, target), { name: "RangeError", message });
+    assert.deepEqual(target, blankImage(4, 4));
+  }
+  const filled = blankImage(4, 4);
+  blitExtruded({ from, extrude: 1, at: { x: 1, y: 1 } }, source, filled);
+  assert.deepEqual(filled.data, Uint8Array.from(Array(64).fill(7)));
+});
+
+test("page blits outside the page or source throw RangeError naming the source", () => {
+  const hero = { width: 1, height: 1, data: Uint8Array.from([1, 2, 3, 4]) };
+  const images = new Map([["hero", hero]]);
+  const page = (from, at) => ({
+    width: 2,
+    height: 1,
+    metadata: 0,
+    blits: [{ source: "hero", from, at }],
+  });
+  const pixel = { x: 0, y: 0, width: 1, height: 1 };
+  const wide = { x: 0, y: 0, width: 2, height: 1 };
+  assert.throws(() => drawAtlasPage(1, images, page(pixel, { x: 1, y: 0 })), {
+    name: "RangeError",
+    message: "Atlas source hero blit must be inside the page with its extrude border",
+  });
+  assert.throws(() => drawAtlasPage(0, images, page(wide, { x: 0, y: 0 })), {
+    name: "RangeError",
+    message: "Atlas source hero blit from must be inside the source image",
+  });
+  assert.deepEqual(
+    drawAtlasPage(0, images, page(pixel, { x: 1, y: 0 })).data,
+    Uint8Array.from([0, 0, 0, 0, 1, 2, 3, 4]),
+  );
+});
+
 test("page build shares decoding, bypasses supplied images and preserves metadata order", async () => {
   const image = { width: 1, height: 1, data: Uint8Array.from([1, 2, 3, 0]) };
   const reads = [];

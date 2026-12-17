@@ -57,7 +57,7 @@ const image = frameToRgba(grid.palette, grid.outlined());
 | `raster.fill`, `paste`, `composite`                                     | Mutate the target: replace or coverage-blend a rect through an optional plane, replace or blend a source by its own alpha (`mask: "alpha"`), straight-alpha source-over |
 | `raster.filledImage`, `crop`, `resizeNearest`, `rotateNearest`          | New images; crop zero-fills outside the source, resampling copies RGBA exactly including RGB under clear alpha                                                          |
 | `raster.flippedImage(source)`                                           | New image mirrored left to right, RGBA copied exactly including RGB under clear alpha                                                                                   |
-| `raster.clone(source)`                                                  | Returns a new image object with the same dimensions and the result of `source.data.slice()`                                                                             |
+| `raster.clone(source)`                                                  | Returns a new image with the same dimensions and a plain `Uint8Array` copy of the pixels                                                                                |
 | `raster.resizeLanczos3(width, height, source)`                          | New image; positive safe-integer source/output dimensions; premultiplied encoded RGB, clipped normalized Lanczos-3 support and Float32 passes                           |
 | `raster.gaussianBlur({ sigma }, source)`                                | New full-image straight-RGBA blur; finite positive sigma, repeated edges, Float32 passes; empty images stay empty                                                       |
 | `raster.opaque`, `grayscale`, `channel`                                 | Alpha set to 255, ITU-R 601-2 luma plane, one channel plane                                                                                                             |
@@ -73,10 +73,13 @@ const image = frameToRgba(grid.palette, grid.outlined());
 
 `paste` and `composite` read the original source bytes when the source and target byte ranges overlap.
 
-`clone` copies pixel storage for a plain `Uint8Array`. A Node `Buffer` returns a view that shares
-storage, so `opaque` can modify the original pixels and `rotateNearest` by a multiple of 360 degrees
-returns a view of them. For independent
-storage, pass `{ ...source, data: new Uint8Array(source.data) }` to these operations.
+`clone`, `opaque` and `rotateNearest` by a multiple of 360 degrees copy the pixels into new storage,
+including from a Node `Buffer`, so changing the result never changes the source.
+
+`blitExtruded` throws `RangeError` before writing when the extruded rect falls outside `target`,
+`from` falls outside `source`, or `bounds` is outside `source` or empty while pixels are drawn:
+`Blit must be inside the target with its extrude border`, `Blit from must be inside the source image`
+or `Blit bounds must be a nonempty rect inside the source image`.
 
 Drawing throws `RangeError` before changing the image if any bounds coordinate or stroke width is nonfinite. The Pillow fixtures in `node/tests/fixtures` cover the raster and drawing operations, including partial alpha. Separate frozen synthetic references cover the smooth filters and inverse Oklab.
 
@@ -109,8 +112,14 @@ Decoded RGBA equality includes RGB under zero alpha. Encoded PNG equality additi
 | `spriteSheet.writeSpriteSheet({ sheet, data }, options, tags)`            | Writes both files, creating directories, with the sheet's file name as `meta.image`                                                                                        |
 | `atlasLayout.packAtlas(policy, items)`                                    | Items sorted by `compare` and shelf-packed at each candidate width, each item on one page; the candidate with fewest pages, then least area, or `undefined` when none fits |
 | `padding` (default 0)                                                     | Transparent pixels between neighbouring cells on a shelf and between shelves, outside `extrude`, never at page edges; a non-negative safe integer, else `RangeError`       |
-| `atlasBuild.drawAtlasPage(extrude, images, page)`                         | One page of extruded blits                                                                                                                                                 |
+| `atlasBuild.drawAtlasPage(extrude, images, page)`                         | One page of extruded blits; see below for out-of-range blits                                                                                                               |
 | `atlasBuild.buildAtlasPages(dependencies, pages)`                         | Reads, decodes, draws and encodes each page with the supplied functions                                                                                                    |
+
+`drawAtlasPage` checks every blit before drawing. A blit outside the page or its source image throws
+`RangeError` with the `blitExtruded` constraints, naming the page as the target and led by
+`Atlas source <source> blit`, such as
+`Atlas source hero blit must be inside the page with its extrude border`. A source missing from
+`images` throws `Error`.
 
 The PNG encoders filter and compress rows in batches where supported. They fall back to pngjs for options such as `deflateLevel: 0`.
 

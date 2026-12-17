@@ -182,10 +182,10 @@ export function composite(at: Point, source: RgbaImage, target: RgbaImage): void
   }
 }
 
-/** A checked copy of source. */
+/** A checked copy of source in new pixel storage, a plain Uint8Array even for a Node Buffer. */
 export function clone(source: RgbaImage): RgbaImage {
   checkImage(source);
-  return { data: source.data.slice(), height: source.height, width: source.width };
+  return { data: new Uint8Array(source.data), height: source.height, width: source.width };
 }
 
 /** The rect r of source; pixels outside the source are (0,0,0,0). */

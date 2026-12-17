@@ -413,3 +413,16 @@ test("clone copies dimensions and bytes into a new buffer", () => {
   copy.data[0] = 9;
   assert.equal(source.data[0], 1);
 });
+
+test("clone, opaque and a whole-turn rotation copy a Buffer into a plain Uint8Array", () => {
+  const source = { data: Buffer.from([1, 2, 3, 0, 5, 6, 7, 8]), height: 1, width: 2 };
+  for (const copy of [
+    raster.clone(source),
+    raster.opaque(source),
+    raster.rotateNearest(360, source),
+  ]) {
+    assert.equal(Object.getPrototypeOf(copy.data), Uint8Array.prototype);
+    copy.data[0] = 9;
+  }
+  assert.deepEqual([...source.data], [1, 2, 3, 0, 5, 6, 7, 8]);
+});

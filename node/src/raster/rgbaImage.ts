@@ -1,3 +1,4 @@
+import { checkBlit } from "./checks.js";
 import type { Point, Rect } from "./types.js";
 
 export type { Point, Rect } from "./types.js";
@@ -28,12 +29,15 @@ export interface BlitExtrudedOptions {
 
 // Copies the from rect of source to target with its top-left at, and extrude pixels around it on
 // every side as source holds them inside bounds, repeating bounds' edge pixels past its edges, so
-// a frame sampled just past its edge reads its own colour rather than a neighbour's.
+// a frame sampled just past its edge reads its own colour rather than a neighbour's. Throws
+// RangeError before writing when the blit reads outside source or writes outside target.
 export function blitExtruded(
-  { from, extrude, at, bounds = from }: BlitExtrudedOptions,
+  options: BlitExtrudedOptions,
   source: RgbaImage,
   target: RgbaImage,
 ): void {
+  checkBlit("Blit", "target", options, source, target);
+  const { from, extrude, at, bounds = from } = options;
   for (let dy = -extrude; dy < from.height + extrude; dy++) {
     const sourceY = bounds.y + Math.min(bounds.height - 1, Math.max(0, from.y - bounds.y + dy));
     for (let dx = -extrude; dx < from.width + extrude; dx++) {

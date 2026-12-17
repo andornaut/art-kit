@@ -1,3 +1,4 @@
+import { checkBlit } from "../raster/checks.js";
 import { blankImage, blitExtruded, type RgbaImage } from "../raster/rgbaImage.js";
 import type { Point, Rect } from "../raster/types.js";
 
@@ -29,12 +30,17 @@ export function drawAtlasPage(
   { blits, height, width }: AtlasBuildPage<unknown>,
 ): RgbaImage {
   const page = blankImage(width, height);
-  for (const { at, bounds, from, source } of blits) {
+  const draws = blits.map(({ at, bounds, from, source }) => {
     const image = images.get(source);
     if (image === undefined) {
       throw new Error(`Atlas source ${source} must be in images`);
     }
-    blitExtruded({ at, bounds, extrude, from }, image, page);
+    const options = { at, bounds, extrude, from };
+    checkBlit(`Atlas source ${source} blit`, "page", options, image, page);
+    return { image, options };
+  });
+  for (const { image, options } of draws) {
+    blitExtruded(options, image, page);
   }
   return page;
 }
