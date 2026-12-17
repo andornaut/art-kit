@@ -56,5 +56,13 @@ Reference: [Boundaries](../reference/api-reference.md#boundaries), [Runtime and 
 | ak-0078 | Add the public release badge                                | [ak-0078.md](../work/ak-0078.md) |
 | ak-0079 | Update setup-node in the Test workflow                      | [ak-0079.md](../work/ak-0079.md) |
 | ak-0084 | Release Art-kit 0.36.0                                      | [ak-0084.md](../work/ak-0084.md) |
+| ak-0085 | Update Node tooling pins to 24.24.0                         | [ak-0085.md](../work/ak-0085.md) |
+| ak-0086 | Remove unnecessary internal TypeScript interfaces           | [ak-0086.md](../work/ak-0086.md) |
+| ak-0088 | Remove unused Art Kit option variants                       | [ak-0088.md](../work/ak-0088.md) |
+| ak-0089 | Document the unreleased Art Kit cleanup                     | [ak-0089.md](../work/ak-0089.md) |
+| ak-0090 | Upgrade Art Kit development tooling                         | [ak-0090.md](../work/ak-0090.md) |
+| ak-0091 | Make packaging help safe and discoverable                   | [ak-0091.md](../work/ak-0091.md) |
+| ak-0092 | Correct Art Kit documentation and release navigation        | [ak-0092.md](../work/ak-0092.md) |
+| ak-0093 | Release Art Kit 0.37.0                                      | [ak-0093.md](../work/ak-0093.md) |
 | ak-0096 | Verify release source before installation                   | [ak-0096.md](../work/ak-0096.md) |
 | ak-0101 | Align Art Kit documentation with the shared kit layout      | [ak-0101.md](../work/ak-0101.md) |
