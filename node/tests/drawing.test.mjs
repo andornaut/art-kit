@@ -30,7 +30,7 @@ test("outline uses original neighbours in top bottom left right priority and clo
   assert.equal(out[1][1], "A");
   assert.equal(out[2][1], "D");
   assert.equal(f[1][1], null);
-  assert.deepEqual(g.outlined({ enabled: false }), f);
+  assert.deepEqual(g.outlined({ disabled: true }), f);
   assert.throws(() => g.outlined(), /Outline colour rule must be set/);
   // A null edge leaves the pixel clear.
   const skipped = g.outlined({ edge: (c) => (c === "a" ? null : c.toUpperCase()) });

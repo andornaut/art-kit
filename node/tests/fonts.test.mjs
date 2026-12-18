@@ -27,7 +27,7 @@ test("glyphs are trimmed white coverage with signed bearings, empty spaces and t
       for (const antialias of [true, false]) {
         const { ascent, base, descent, glyphs, kernings, lineHeight } = rasteriseGlyphs({
           ...options(weight, size),
-          antialias,
+          disableAntialias: !antialias,
         });
         assert.equal(base, Math.ceil(ascent));
         assert.equal(lineHeight, Math.ceil(ascent + descent));
@@ -400,8 +400,8 @@ function archieStyle(key, size, weight) {
     path: font(weight),
     size,
     characters: CHARS,
-    antialias: false,
-    hinting: false,
+    disableAntialias: true,
+    disableHinting: true,
   });
   return buildBitmapFontFromGlyphs(
     {

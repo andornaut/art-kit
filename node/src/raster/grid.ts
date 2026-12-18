@@ -4,18 +4,18 @@ export type Frame = Colour[][];
 export type Edge = (colour: string) => Colour;
 type Point = readonly [number, number];
 export interface OutlineOptions {
-  enabled?: boolean;
+  disabled?: boolean;
   close?: boolean;
 }
 
 // frame with each clear pixel beside a coloured one in its edge colour, unless disabled.
 function outline(
   edge: Edge | null,
-  { close = false, enabled = true }: OutlineOptions,
+  { close = false, disabled = false }: OutlineOptions,
   frame: readonly (readonly Colour[])[],
 ): Frame {
   const out = frame.map((row) => [...row]);
-  if (!enabled) {
+  if (disabled) {
     return out;
   }
   if (!edge) {
@@ -239,9 +239,9 @@ export class Grid {
   }
   outlined({
     close = this.close,
+    disabled = false,
     edge,
-    enabled = true,
   }: OutlineOptions & { edge?: Edge | null } = {}): Frame {
-    return outline(edge ?? this.edge, { close, enabled }, this.px);
+    return outline(edge ?? this.edge, { close, disabled }, this.px);
   }
 }
