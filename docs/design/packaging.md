@@ -5,9 +5,10 @@ container-backed Make targets. Release packaging uses committed source and produ
 release tarball.
 
 Every Boolean that can be omitted, in options, parameters, fields, test tables, CLI options and
-environment, defaults to false. Where true is the wanted default, name the other state with a
-positive word, such as `aliased` or `unhinted`, or use an enum; avoid no, disable, skip and without
-prefixes and double negatives. Required Booleans, computed state and external schemas are exempt.
+environment, defaults to false. Where callers usually want true, either keep the name and have them
+pass true, name the other state with a positive word, such as `aliased` or `unhinted`, or use an
+enum; avoid no, disable, skip and without prefixes and double negatives. Required Booleans,
+computed state and external schemas are exempt.
 
 Reference: [Boundaries](../reference/api-reference.md#boundaries), [Runtime and checks](../guides/development-checks.md#runtime-and-checks), [Version and licence](../reference/package.md#version-and-licence), [Released dependency](../guides/installation-and-releases.md#released-dependency), [API entry points](../reference/api-entry-points.md),
 [container tooling](../../tests/container/README.md).
@@ -82,3 +83,4 @@ Reference: [Boundaries](../reference/api-reference.md#boundaries), [Runtime and 
 | ak-0112 | Default every Boolean option to false                        | [ak-0112.md](../work/ak-0112.md) |
 | ak-0113 | Default internal Booleans to false                           | [ak-0113.md](../work/ak-0113.md) |
 | ak-0114 | Name inverted Booleans with positive words                   | [ak-0114.md](../work/ak-0114.md) |
+| ak-0115 | Allow explicit true for default-false Booleans               | [ak-0115.md](../work/ak-0115.md) |
