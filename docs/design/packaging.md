@@ -70,3 +70,4 @@ Reference: [Boundaries](../reference/api-reference.md#boundaries), [Runtime and 
 | ak-0105 | Lock check dependencies, pin Node once and trim release docs | [ak-0105.md](../work/ak-0105.md) |
 | ak-0106 | Adopt Game Kit's canonical container helper                  | [ak-0106.md](../work/ak-0106.md) |
 | ak-0107 | Adopt Game Kit's interruptible container timeout             | [ak-0107.md](../work/ak-0107.md) |
+| ak-0108 | Commit the installed Coordination Kit skills                 | [ak-0108.md](../work/ak-0108.md) |
