@@ -23,10 +23,11 @@ class Quarter {
   a2 = 0;
   b2 = 0;
   a2b2 = 0;
-  finished = true;
+  finished: boolean;
 
   constructor(a: number, b: number) {
     if (a < 0 || b < 0) {
+      this.finished = true;
       return;
     }
     this.a = a;

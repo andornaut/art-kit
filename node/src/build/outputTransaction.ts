@@ -62,7 +62,7 @@ export async function withOutputTransaction<T>(
   const tracked = new Map<string, BackupDirectory | undefined>();
   let backup: BackupDirectory | undefined;
   let pending = Promise.resolve();
-  let accepting = true;
+  let closed = false;
   let result: T;
 
   async function createBackup() {
@@ -138,7 +138,7 @@ export async function withOutputTransaction<T>(
   }
 
   function prepare(paths: readonly string[]): Promise<void> {
-    if (!accepting) {
+    if (closed) {
       return Promise.reject(new Error("Art output transaction is closed"));
     }
     const batch = [...new Set(paths)];
@@ -150,10 +150,10 @@ export async function withOutputTransaction<T>(
 
   try {
     result = await run(prepare);
-    accepting = false;
+    closed = true;
     await pending;
   } catch (cause) {
-    accepting = false;
+    closed = true;
     await pending.catch(() => undefined);
     const failures: unknown[] = [];
     for (const [path, savedIn] of [...tracked].reverse()) {

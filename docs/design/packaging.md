@@ -4,8 +4,9 @@ Art-kit ships an ESM package with declarations and explicit build subpaths. Sour
 container-backed Make targets. Release packaging uses committed source and produces a GitHub
 release tarball.
 
-Every Boolean option defaults to false, so omitting it means false. When the common behaviour is
-on, name the option for turning it off, such as `disableHinting`.
+Every Boolean with a default, in public options, parameters, class fields, local state and test
+tables, defaults to false. When the common behaviour is on, name the Boolean for turning it off,
+such as `disableHinting`.
 
 Reference: [Boundaries](../reference/api-reference.md#boundaries), [Runtime and checks](../guides/development-checks.md#runtime-and-checks), [Version and licence](../reference/package.md#version-and-licence), [Released dependency](../guides/installation-and-releases.md#released-dependency), [API entry points](../reference/api-entry-points.md),
 [container tooling](../../tests/container/README.md).
@@ -78,3 +79,4 @@ Reference: [Boundaries](../reference/api-reference.md#boundaries), [Runtime and 
 | ak-0110 | Drop the qualification handoff                               | [ak-0110.md](../work/ak-0110.md) |
 | ak-0111 | Drop legacy link anchors and migration hints                 | [ak-0111.md](../work/ak-0111.md) |
 | ak-0112 | Default every Boolean option to false                        | [ak-0112.md](../work/ak-0112.md) |
+| ak-0113 | Default internal Booleans to false                           | [ak-0113.md](../work/ak-0113.md) |
