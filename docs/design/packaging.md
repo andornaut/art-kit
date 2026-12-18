@@ -4,9 +4,10 @@ Art-kit ships an ESM package with declarations and explicit build subpaths. Sour
 container-backed Make targets. Release packaging uses committed source and produces a GitHub
 release tarball.
 
-Every Boolean with a default, in public options, parameters, class fields, local state and test
-tables, defaults to false. When the common behaviour is on, name the Boolean for turning it off,
-such as `disableHinting`.
+Every Boolean that can be omitted, in options, parameters, fields, test tables, CLI options and
+environment, defaults to false. Where true is the wanted default, name the other state with a
+positive word, such as `aliased` or `unhinted`, or use an enum; avoid no, disable, skip and without
+prefixes and double negatives. Required Booleans, computed state and external schemas are exempt.
 
 Reference: [Boundaries](../reference/api-reference.md#boundaries), [Runtime and checks](../guides/development-checks.md#runtime-and-checks), [Version and licence](../reference/package.md#version-and-licence), [Released dependency](../guides/installation-and-releases.md#released-dependency), [API entry points](../reference/api-entry-points.md),
 [container tooling](../../tests/container/README.md).
@@ -80,3 +81,4 @@ Reference: [Boundaries](../reference/api-reference.md#boundaries), [Runtime and 
 | ak-0111 | Drop legacy link anchors and migration hints                 | [ak-0111.md](../work/ak-0111.md) |
 | ak-0112 | Default every Boolean option to false                        | [ak-0112.md](../work/ak-0112.md) |
 | ak-0113 | Default internal Booleans to false                           | [ak-0113.md](../work/ak-0113.md) |
+| ak-0114 | Name inverted Booleans with positive words                   | [ak-0114.md](../work/ak-0114.md) |

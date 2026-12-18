@@ -269,7 +269,7 @@ const commands = [
   {
     name: "--check without paths is a usage error",
     argv: ["--check"],
-    noCheck: true,
+    unchecked: true,
     status: 2,
     ran: [],
     errors: ["--check needs check paths", "USAGE"],
@@ -289,9 +289,9 @@ for (const {
   errors: expectedErrors,
   failing,
   name,
-  noCheck = false,
   ran: expected,
   status,
+  unchecked = false,
 } of commands) {
   test(`buildCommand: ${name}`, async (t) => {
     const dir = await scratch(t);
@@ -303,7 +303,7 @@ for (const {
       usage: "USAGE",
       log: () => {},
       error: (line) => errors.push(line),
-      ...(!noCheck && { check: { paths: [join(dir, "out")] } }),
+      ...(!unchecked && { check: { paths: [join(dir, "out")] } }),
     };
     assert.equal(await buildCommand(options, argv), status);
     assert.deepEqual(ran, expected);

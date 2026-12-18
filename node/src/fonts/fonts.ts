@@ -10,10 +10,10 @@ export interface RasteriseOptions {
   path: string;
   size: number;
   characters: Iterable<string>;
-  /** Draw without antialiasing; defaults to false. */
-  disableAntialias?: boolean;
-  /** Draw without hinting; defaults to false. */
-  disableHinting?: boolean;
+  /** Draw hard-edged glyphs without antialiasing; defaults to false. */
+  aliased?: boolean;
+  /** Draw unhinted outlines; defaults to false. */
+  unhinted?: boolean;
   /** "all" measures every ordered pair of at most 256 unique characters; defaults to "none". */
   kerning?: "none" | "all";
 }
@@ -64,8 +64,8 @@ export function rasteriseGlyphs(options: RasteriseOptions): RasterisedGlyphs {
   if (kerning === "all" && characters.length > 256) {
     throw new RangeError('Characters must have at most 256 unique entries when kerning is "all"');
   }
-  const antialias = !options.disableAntialias;
-  const hinting = !options.disableHinting;
+  const antialias = !options.aliased;
+  const hinting = !options.unhinted;
   const path = realpathSync(options.path);
   let face = families.get(path);
   if (!face) {
