@@ -1,7 +1,5 @@
 # Build runner
 
-<a name="builds-and-checks"></a>
-
 ## Builds
 
 `build` runs a game's art build sets one at a time. The module uses only Node built-ins and spawns a process only for a `nodeBuild` step.

@@ -168,7 +168,7 @@ test("raw claims independently match the same path across sets, within a set, an
   assert.deepEqual((await plan()).sets, ["fonts", "preview"]);
 });
 
-test("a legacy receipt stays valid and can adopt a projection by scoped regeneration", async (t) => {
+test("a receipt without derived inputs stays valid and adopts one by scoped regeneration", async (t) => {
   const { activity, derivedInput, plan, run, sets } = await fixture(t);
   delete sets.fonts.derivedInput;
   sets.fonts.inputs.push(text);

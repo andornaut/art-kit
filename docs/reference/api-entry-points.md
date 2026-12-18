@@ -14,9 +14,6 @@ test entry points, empty category APIs or mixed root barrel. A future runtime or
 test contract requires explicit ownership and scope. Runtime modules must not transitively
 import Node, build or test modules; build may reuse runtime, and test may use either.
 
-<a name="migration-map"></a>
-<a name="compatibility-and-publication"></a>
-
 ## Import dependencies
 
 Paths below are relative to `@andornaut/art-kit`. `build/build` names the build orchestrator.
@@ -59,9 +56,7 @@ their Node codec contracts. Namespace paths do not change package-wide engine or
 ## Publication
 
 Export maps enumerate supported leaf paths explicitly, with no root, wildcard, runtime or test
-entry points. Any other import path rejects with `ERR_PACKAGE_PATH_NOT_EXPORTED`, including the
-flat `./<name>` aliases that [version 0.28.0](https://github.com/andornaut/art-kit/releases/tag/v0.28.0)
-removed in favour of `./build/<name>`.
+entry points. Any other import path rejects with `ERR_PACKAGE_PATH_NOT_EXPORTED`.
 
 Fixtures, source fonts, test decoders, semantics assertions and local build/test harnesses
 remain unpublished. Private production helpers may ship in `dist` for internal imports;

@@ -7,11 +7,6 @@
 Art Kit provides TypeScript tools for generating pixel art, fonts, sprite sheets and atlases.
 Use it to declare asset inputs and outputs, validate shipped assets, and rebuild affected groups.
 
-<a name="try-a-released-build"></a>
-<a name="released-dependency"></a>
-<a name="version-and-licence"></a>
-<a name="upgrading-to-035"></a>
-
 ## Install
 
 Use Node 24.22.2 or newer. In your project, install the pinned release and its required peers.
@@ -26,20 +21,6 @@ node --input-type=module -e 'import { Grid } from "@andornaut/art-kit/build/grid
 The smoke check prints `function`. See the [installation guide](docs/guides/installation-and-releases.md)
 for verifying release checksums and pinning the dependency, and the
 [release notes](https://github.com/andornaut/art-kit/releases) for upgrading.
-
-<a name="boundaries"></a>
-<a name="pixel-frames-and-images"></a>
-<a name="encoders-and-atlases"></a>
-<a name="development-image-comparison"></a>
-<a name="bitmap-text"></a>
-<a name="fonts"></a>
-<a name="woff2-fonts"></a>
-<a name="subsetting"></a>
-<a name="builds"></a>
-<a name="self-checks"></a>
-<a name="command-line"></a>
-<a name="check-modes"></a>
-<a name="runtime-and-checks"></a>
 
 ## Documentation
 

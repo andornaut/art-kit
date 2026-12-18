@@ -73,3 +73,4 @@ Reference: [Boundaries](../reference/api-reference.md#boundaries), [Runtime and 
 | ak-0108 | Commit the installed Coordination Kit skills                 | [ak-0108.md](../work/ak-0108.md) |
 | ak-0109 | Drop the shipment work-file field                            | [ak-0109.md](../work/ak-0109.md) |
 | ak-0110 | Drop the qualification handoff                               | [ak-0110.md](../work/ak-0110.md) |
+| ak-0111 | Drop legacy link anchors and migration hints                 | [ak-0111.md](../work/ak-0111.md) |
