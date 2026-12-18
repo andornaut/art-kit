@@ -27,7 +27,6 @@ For reference and guides, see the [documentation index](../README.md).
 | `related`    | A list of related work IDs.                                                                                             |
 | `supersedes` | The ID of the item this one replaces; omitted otherwise.                                                                |
 | `owner`      | Optional. The owning role, `art-kit`.                                                                                   |
-| `shipment`   | Optional. The approved boundary: `source`, `release` or `deployment`.                                                   |
 
 The sections are Scope, Criteria, Decisions and Outcome, with Verification before Outcome when the
 item plans its checks. Decisions and Outcome state what was decided or delivered, and why, in a
