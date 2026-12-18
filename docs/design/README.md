@@ -1,7 +1,7 @@
 # Design
 
-Each area page describes its design and lists its work items. The [documentation index](../README.md)
-links to the public reference and guides. The [work index](../work/README.md) explains how to read
+Each area page describes its design. The [documentation index](../README.md)
+links to the public reference and guides. The [work README](../work/README.md) explains how to read
 and maintain work items.
 
 ## Areas

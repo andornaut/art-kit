@@ -10,21 +10,3 @@ uncovered characters and can rename the subset for a Reserved Font Name. Font fi
 policy and browser readiness stay with the games.
 
 Reference: [Fonts](../reference/api-reference.md#fonts), [Bitmap text](../reference/api-reference.md#bitmap-text), [WOFF2 fonts](../reference/api-reference.md#woff2-fonts), [implementation notes](implementation-comparison.md).
-
-## Work items
-
-| ID      | Title                                                      | Link                             |
-| ------- | ---------------------------------------------------------- | -------------------------------- |
-| ak-0008 | Add a packed glyph atlas layout                            | [ak-0008.md](../work/ak-0008.md) |
-| ak-0014 | Remove strict font coverage, kerningPairs and maxHeight    | [ak-0014.md](../work/ak-0014.md) |
-| ak-0016 | Replace buildBitmapFont with rasteriseGlyphs               | [ak-0016.md](../work/ak-0016.md) |
-| ak-0020 | Add fontCoverage and reject characters a font does not map | [ak-0020.md](../work/ak-0020.md) |
-| ak-0030 | Add canvas-free bitmap font reading and text composition   | [ak-0030.md](../work/ak-0030.md) |
-| ak-0032 | Add WOFF2 encoding for complete static TrueType fonts      | [ak-0032.md](../work/ak-0032.md) |
-| ak-0036 | Encode full variable TrueType fonts to WOFF2               | [ak-0036.md](../work/ak-0036.md) |
-| ak-0037 | Subset fonts to their strings with subsetWoff2             | [ak-0037.md](../work/ak-0037.md) |
-| ak-0039 | Rename subset fonts with subsetWoff2 names                 | [ak-0039.md](../work/ak-0039.md) |
-| ak-0071 | Separate bitmap font reading from text rendering           | [ak-0071.md](../work/ak-0071.md) |
-| ak-0082 | Export font cmap coverage from bytes without loading Skia  | [ak-0082.md](../work/ak-0082.md) |
-| ak-0087 | Remove unused font coverage and build entry points         | [ak-0087.md](../work/ak-0087.md) |
-| ak-0095 | Encode WOFF2 from authored TrueType tables                 | [ak-0095.md](../work/ak-0095.md) |
