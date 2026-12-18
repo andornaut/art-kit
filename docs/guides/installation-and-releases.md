@@ -48,7 +48,3 @@ and never move.
    `gh release create "v$version" --verify-tag --title "Art Kit $version" --notes-file <notes>`
    followed by the three file paths. The notes list what changed and any upgrade steps consumers
    need.
-
-<a name="qualification-handoff"></a>
-To hand a checked package to a shared-workspace consumer, follow the
-[qualification handoff](development-checks.md#qualification-handoff).

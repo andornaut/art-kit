@@ -1,9 +1,7 @@
 # Development checks
 
 Use these commands to check, build or package an Art Kit source checkout. For rebuilding a
-consumer's assets, see the [build runner](../reference/build-runner.md#builds). The
-[qualification handoff](#qualification-handoff) covers handing a checked package to a
-shared-workspace consumer.
+consumer's assets, see the [build runner](../reference/build-runner.md#builds).
 
 ## Runtime and checks
 
@@ -30,17 +28,3 @@ Check, pack and provision containers have a 4 GiB memory ceiling. `scripts/provi
 | `bash scripts/pack.sh <node_modules> <empty-directory>` | Builds `art-kit-<version>.tgz`, `SOURCE_COMMIT` and `SHA256SUMS` from the committed `HEAD`                |
 
 Formatting follows `.prettierrc`; `node/tests/fixtures` is excluded because the tests compare it byte for byte, and npm writes the lockfiles. Lint rules are in `eslint.config.mjs` and the shared `eslint.config.base.mjs`. ESLint layers the `node/src` areas, lowest first: `raster` imports no other area, `codecs` and `fonts` import `raster`, `atlas` imports `raster` and `codecs`, and `build` imports no other area. Type-only imports follow the same layers. In TypeScript sources, scripts and container checks, an import with only type specifiers must use `import type` so it does not load the module at runtime. `import-x/no-cycle` rejects runtime import cycles in `node/src`, `scripts`, `tests/container` and `node/tests`, and TypeScript `erasableSyntaxOnly` rejects parameter properties, enums and namespaces. On a branch push or pull request, CI runs `make lint` and the attribution scan. The verification job skips changes confined to `docs/` when CI can compare against the base commit. Changes outside `docs/`, including `README.md`, and events without a usable base also run `make test` with the `.nvmrc` Node version, then provision, pack and upload the committed release artifacts. Game projects test their own adapters and authored output; no game build is part of the package gate.
-
-## Qualification handoff
-
-For shared-workspace qualification, create the attempt under
-`var/transactions/art-kit/<work-id>/<attempt>/` in the coordinator checkout. Use the exact original
-message or operation ID when there is no work file. Record the ID, owner, attempt location, intended
-consumer and expiry boundary in the existing work or operation record before creating the payload.
-
-The handoff records the source revision, public artifact URL, checksum, peer pins and verification
-result. Consumers install from the immutable release pin. After the transaction closes and the last
-consumer finishes, close the payload link and remove the attempt, including copied archives,
-temporary installs and full logs. Keep the compact outcome and its evidence links. If an exact
-payload still serves an open consumer or evidence obligation, record its owner, purpose and removal
-boundary.
