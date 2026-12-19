@@ -25,7 +25,7 @@ shellcheck=
 stock_image node "${NODE_IMAGE}"
 stock_image shellcheck "${SHELLCHECK_IMAGE}"
 if [[ ${action} == build ]]; then export STOCK_OUTPUT_DIR=${scratch}/outputs; fi
-sh "${checkout}/tests/container/load"
+sh "${checkout}/tests/container/admit"
 STOCK_NETWORK=bridge stock_run "${node}" -- sh tests/container/node "${action}"
 if [[ ${action} == build ]]; then
     refuse_tracked_dist
@@ -34,12 +34,12 @@ if [[ ${action} == build ]]; then
     unset STOCK_OUTPUT_DIR
 fi
 if [[ ${action} == check || ${action} == lint ]]; then
-    sh "${checkout}/tests/container/load"
+    sh "${checkout}/tests/container/admit"
     STOCK_NETWORK=bridge stock_run "${node}" -- sh tests/container/markdown
-    sh "${checkout}/tests/container/load"
+    sh "${checkout}/tests/container/admit"
     stock_readonly "${shellcheck}" /bin/shellcheck -x -P SCRIPTDIR \
         tests/container/stock tests/container/check-stock tests/container/node \
-        tests/container/markdown tests/container/load \
+        tests/container/markdown tests/container/admit \
         scripts/pack.sh scripts/provision.sh
 fi
 stock_finish

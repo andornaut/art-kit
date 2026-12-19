@@ -185,7 +185,7 @@ async function withContainer(
   prefix: string,
   body: (container: Container) => Promise<void>,
 ): Promise<void> {
-  await run({}, "sh", [join(root, "tests/container/load")]);
+  await run({}, "sh", [join(root, "tests/container/admit")]);
   const name = `${prefix}-${process.pid}-${randomInt(1 << 30)}`;
   containers.add(name);
   try {

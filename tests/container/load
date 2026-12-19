@@ -1,7 +1,0 @@
-#!/bin/sh
-set -eu
-limit=$((2 * $(nproc)))
-while ! awk -v limit="${limit}" '$1 < limit { exit 0 } { exit 1 }' /proc/loadavg; do
-    printf 'Waiting for one-minute load below %s (twice the CPU count).\n' "${limit}" >&2
-    sleep 10
-done
