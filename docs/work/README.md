@@ -25,8 +25,6 @@ line or two each.
 - Workers edit only their own work file and the design prose that ships with their feature.
   Integration sets `status: done` in the commit that lands the item. Published releases and
   consumer adoption each require their own evidence.
-- A changed or reverted decision is a new work item with `supersedes`. A finished item's outcome is
-  never rewritten.
 - Work files are public: no session IDs, hostnames, local home-directory paths or quoted
   conversation, only short approval references.
 - Backfilled items with no recorded approval are labelled `inferred`, when the release shows the
