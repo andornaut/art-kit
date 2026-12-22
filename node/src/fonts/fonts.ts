@@ -71,7 +71,7 @@ export function rasteriseGlyphs(options: RasteriseOptions): RasterisedGlyphs {
   if (!face) {
     const coverage = coverageOf(options.path, readFileSync(path));
     face = { coverage, family: `art-kit-bitmap-${families.size}` };
-    FontLibrary.use(face.family, path);
+    FontLibrary.use(face.family, [path]);
     families.set(path, face);
   }
   const { coverage, family } = face;

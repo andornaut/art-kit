@@ -370,7 +370,7 @@ test("font coverage reads the variable Tiny5 fixture", () => {
   assert.ok(fontCoverageOf(readFileSync(path)).size > 0);
 });
 
-// The two games' pipelines over rasteriseGlyphs reproduce their frozen buildBitmapFont outputs.
+// The two games' pipelines over rasteriseGlyphs reproduce their frozen outputs.
 function chibiStyle(key, size, weight) {
   const r = rasteriseGlyphs({ path: font(weight), size, characters: CHARS, kerning: "all" });
   for (const { image } of r.glyphs.values()) {
@@ -423,7 +423,7 @@ for (const [key, pipeline, size, weight] of [
   ["archie-regular-12", archieStyle, 12, "Regular"],
   ["archie-bold-8", archieStyle, 8, "Bold"],
 ]) {
-  test(`game font pipeline matches the frozen buildBitmapFont reference: ${key}`, () => {
+  test(`game font pipeline matches its frozen reference: ${key}`, () => {
     const { image, xml } = pipeline(key, size, weight);
     const expected = decodePng(readFileSync(`${fixtures}/fonts/${key}.png`));
     assert.equal(xml, readFileSync(`${fixtures}/fonts/${key}.fnt`, "utf8"));

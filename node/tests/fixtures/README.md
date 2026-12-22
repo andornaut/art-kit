@@ -23,7 +23,7 @@ These fixtures are frozen reference outputs. Their generators are not in this tr
 
 ## Font pipelines and Skia composition
 
-`fonts/` holds the atlas PNG and BMFont XML of each game's font pipeline over the fonts below, produced with art-kit 0.16.0's Skia `fonts.buildBitmapFont`: `chibi-*` reproduce `chibis-way-home` `art/tools/fonts.ts` (antialiased, hinted, all-pair kerning, glyphs cropped to their ink with a 2 px bleed and whitened, packed layout) and `archie-*` reproduce `archies-dog-walks` `art/tools/fonts.ts` (binary, unhinted, glyphs trimmed with `opaqueRect`, padded layout). The PNGs are encoded with deflate level 9, strategy 3 and adaptive filtering; the tests compare their decoded RGBA and the XML. The contact sheet digests in `raster.test.mjs` are the RGBA of art-kit 0.16.0's Skia `frames.renderContactSheet` for the same sprites.
+`fonts/` holds the atlas PNG and BMFont XML of each game's font pipeline over the fonts below, produced with Skia: `archie-*` by art-kit 0.16.0's `fonts.buildBitmapFont` and `chibi-*` by the test's own pipeline under `skia-canvas@4.0.2`, whose hinted, antialiased pixels differ from 4.0.1 at small sizes. `chibi-*` reproduce `chibis-way-home` `art/tools/fonts.ts` (antialiased, hinted, all-pair kerning, glyphs cropped to their ink with a 2 px bleed and whitened, packed layout) and `archie-*` reproduce `archies-dog-walks` `art/tools/fonts.ts` (binary, unhinted, glyphs trimmed with `opaqueRect`, padded layout). The PNGs are encoded with deflate level 9, strategy 3 and adaptive filtering; the tests compare their decoded RGBA and the XML. The contact sheet digests in `raster.test.mjs` are the RGBA of art-kit 0.16.0's Skia `frames.renderContactSheet` for the same sprites.
 
 ## Aseprite exports
 
