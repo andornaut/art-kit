@@ -1,8 +1,26 @@
 #!/usr/bin/env bash
 set -euo pipefail
 checkout=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
+usage='Usage: check-stock [check|lint|test [test files and node --test options]|build]'
+refuse() { printf '%s\n' "$1" >&2; exit 2; }
+if [[ $# == 1 && ( $1 == --help || $1 == -h ) ]]; then printf '%s\n' "${usage}"; exit; fi
 action=${1:-check}
-case "${action}" in check|lint|test|build) ;; *) printf 'Unknown check: %s\n' "${action}" >&2; exit 2 ;; esac
+if (( $# )); then shift; fi
+case "${action}" in
+    test) ;;
+    check|lint|build) if (( $# )); then refuse "${usage}"; fi ;;
+    *) refuse "${usage}" ;;
+esac
+for argument in "$@"; do
+    case "${argument}" in
+        --test-concurrency|--test-concurrency=*) refuse 'Test concurrency is set in scripts/node-package.mts.' ;;
+        -*) ;;
+        node/tests/*.test.mjs)
+            if [[ ! -f ${checkout}/${argument} ]]; then refuse "Test file ${argument} does not exist."; fi ;;
+        *) refuse "${argument} is not a node/tests/*.test.mjs file. Write an option's value as --option=value." ;;
+    esac
+done
+admit=${CHECK_ADMISSION:-${checkout}/tests/container/admit}
 
 refuse_tracked_dist() {
     local tracked_dist
@@ -20,8 +38,8 @@ source "${checkout}/tests/container/images"
 source "${checkout}/tests/container/stock"
 stock_begin "${checkout}"
 if [[ ${action} == build ]]; then export STOCK_OUTPUT_DIR=${scratch}/outputs; fi
-sh "${checkout}/tests/container/admit"
-STOCK_NETWORK=bridge stock_run "${NODE_IMAGE}" -- sh tests/container/node "${action}"
+"${admit}"
+STOCK_NETWORK=bridge stock_run "${NODE_IMAGE}" -- sh tests/container/node "${action}" "$@"
 if [[ ${action} == build ]]; then
     refuse_tracked_dist
     rm -rf -- "${checkout}/node/dist"
@@ -29,12 +47,11 @@ if [[ ${action} == build ]]; then
     unset STOCK_OUTPUT_DIR
 fi
 if [[ ${action} == check || ${action} == lint ]]; then
-    sh "${checkout}/tests/container/admit"
+    "${admit}"
     STOCK_NETWORK=bridge stock_run "${NODE_IMAGE}" -- sh tests/container/markdown
-    sh "${checkout}/tests/container/admit"
+    "${admit}"
     stock_readonly "${SHELLCHECK_IMAGE}" /bin/shellcheck -x -P SCRIPTDIR \
         tests/container/stock tests/container/check-stock tests/container/node \
-        tests/container/markdown tests/container/admit \
-        scripts/pack.sh scripts/provision.sh
+        tests/container/markdown tests/container/admit
 fi
 stock_finish

@@ -20,7 +20,8 @@ const [mode, revision, ...args] = process.argv.slice(2);
 if (!["lint", "test", "build", "pack"].includes(mode)) {
   throw new Error("Expected lint, test, build or pack mode");
 }
-if (args.length) {
+// Test mode takes test files relative to the repository root and node --test options.
+if (args.length && mode !== "test") {
   throw new Error(`Unexpected arguments for ${mode} mode`);
 }
 // Dependencies are mounted outside a conventional node_modules directory.
@@ -191,15 +192,17 @@ if (mode === "test") {
     }
   }
   collect(`${root}/node`);
+  const options = args.filter((arg) => arg.startsWith("-"));
   if (!tests.length) {
     throw new Error("No Node package tests");
   }
-  const targets = tests.map((path, i) => {
+  const files = args.filter((arg) => !arg.startsWith("-")).map((arg) => join(root, arg));
+  const targets = (files.length ? files : tests).map((path, i) => {
     const target = `${install}/test-${i}.test.mjs`;
     cpSync(path, target);
     return target;
   });
-  execFileSync(process.execPath, ["--test", "--test-concurrency=4", ...targets], {
+  execFileSync(process.execPath, ["--test", "--test-concurrency=4", ...options, ...targets], {
     cwd: install,
     stdio: "inherit",
   });

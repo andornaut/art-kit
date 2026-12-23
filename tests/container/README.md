@@ -1,6 +1,6 @@
 # Container tooling
 
-- `check-stock ACTION` runs `check`, `lint`, `test` or `build` for Make and CI.
+- `check-stock ACTION [ARGUMENTS]` runs `check`, `lint`, `test` or `build` for Make and CI; `test` takes test files and `node --test` options.
 - `stock` is the shared container library, copied verbatim from Game Kit `tests/container/stock`; do not edit it here.
 - `images` names the stock images: Node at the version in the repository's `.nvmrc` and a pinned ShellCheck.
 - `admit`, a copy of the games' script, refuses a container start with exit status 75 unless the one-minute load is below twice the CPU count (`nproc`).

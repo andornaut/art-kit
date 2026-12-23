@@ -3,7 +3,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 
 import { join } from "node:path";
 
 const [mode, ...args] = process.argv.slice(2);
-if (!["lint", "test", "build"].includes(mode) || args.length) {
+if (!["lint", "test", "build"].includes(mode) || (args.length && mode !== "test")) {
   throw new Error("Expected lint, test or build");
 }
 
@@ -34,7 +34,7 @@ try {
   copySource(source);
   const result = spawnSync(
     process.execPath,
-    [join(source, "scripts/node-package.mts"), mode, "private-working-tree"],
+    [join(source, "scripts/node-package.mts"), mode, "private-working-tree", ...args],
     {
       cwd: source,
       stdio: "inherit",

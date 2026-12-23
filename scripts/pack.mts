@@ -1,12 +1,20 @@
-// Container orchestration for the packaging and provisioning commands.
-// Usage: node scripts/container.mts <command> <arguments...>; --help describes each command.
+// Builds the release files of the committed HEAD: provisions its locked dependencies, then packs offline.
 // Host Node only assembles arguments, streams inputs and copies results; every build and download runs in a
 // container as uid 19001, which owns nothing on the host. Host paths are read-only bind mounts readable through
 // their group or world bits. Writable state lives in a per-run named volume at /tmp (copied up from the image's
 // 1777 /tmp), results leave through docker cp as the host user, and the container and volume are removed on exit.
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { randomInt } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  statSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -37,7 +45,8 @@ function exitFailure(
   code: number | null,
   signal: NodeJS.Signals | null,
 ): Failure {
-  return new Failure(`${command[0]} ${command[1]} failed: ${signal ?? `exit ${code}`}`, code ?? 1);
+  const name = command.slice(0, 2).join(" ");
+  return new Failure(`${name} failed: ${signal ?? `exit ${code}`}`, code ?? 1);
 }
 
 interface RunOptions {
@@ -121,13 +130,21 @@ function emptyOutput(path: string): string {
   return output;
 }
 
+/** The contents of a file at commit. */
+function committed(commit: string, path: string): string {
+  return git(["show", `${commit}:${path}`]);
+}
+
 function revision(): string {
   return git(["rev-parse", "HEAD"]).trim();
 }
 
-/** The stock Node image for the version in the contents of an .nvmrc file. */
-function nodeImage(nvmrc: string): string {
-  const version = nvmrc.trim().replace(/^v/, "");
+/** The NODE_IMAGE override, or the stock Node image for the .nvmrc at commit. */
+function nodeImage(commit: string): string {
+  if (process.env.NODE_IMAGE) {
+    return process.env.NODE_IMAGE;
+  }
+  const version = committed(commit, ".nvmrc").trim().replace(/^v/, "");
   if (!/^\d+\.\d+\.\d+$/.test(version)) {
     throw new Failure(".nvmrc must name an exact Node version");
   }
@@ -200,7 +217,7 @@ async function withContainer(
   prefix: string,
   body: (container: Container) => Promise<void>,
 ): Promise<void> {
-  await run({}, "sh", [join(root, "tests/container/admit")]);
+  await run({}, process.env.CHECK_ADMISSION || join(root, "tests/container/admit"), []);
   const name = `${prefix}-${process.pid}-${randomInt(1 << 30)}`;
   containers.add(name);
   try {
@@ -255,17 +272,17 @@ function copyOut(container: Container, source: string, destination: string): Pro
   return run({}, "docker", ["cp", `${container.name}:${source}`, destination]);
 }
 
-/** Host directories this run created and has not finished filling; removed if the run ends first. */
-const partialOutputs = new Set<string>();
+/** Host directories this run created for its own use; removed when it ends. */
+const scratchDirectories = new Set<string>();
 
 function cleanup(): void {
   for (const child of children) {
     child.kill("SIGTERM");
   }
-  for (const path of partialOutputs) {
+  for (const path of scratchDirectories) {
     rmSync(path, { recursive: true, force: true });
   }
-  partialOutputs.clear();
+  scratchDirectories.clear();
   for (const name of [...containers]) {
     remove(name);
   }
@@ -285,15 +302,10 @@ for (const [signal, number] of [
 
 // Commands
 
-async function pack(dependencyPath: string, outputPath: string): Promise<void> {
-  if (!statSync(dependencyPath, { throwIfNoEntry: false })?.isDirectory()) {
-    throw new Failure(`Dependency directory ${dependencyPath} must be an existing directory`);
-  }
-  const dependencies = realpathSync(dependencyPath);
-  const output = emptyOutput(outputPath);
-  const commit = revision();
+/** Builds, checks and packs commit offline into output, using the installed dependencies. */
+async function build(commit: string, dependencies: string, output: string): Promise<void> {
   const spec: ContainerSpec = {
-    image: nodeImage(git(["show", `${commit}:.nvmrc`])),
+    image: nodeImage(commit),
     network: "none",
     env: { npm_config_cache: "/tmp/npm-cache" },
     mounts: [[dependencies, "/deps"]],
@@ -314,18 +326,17 @@ async function pack(dependencyPath: string, outputPath: string): Promise<void> {
     ]);
     await copyOut(container, "/tmp/out/.", output);
   });
-  console.log(`Release artifacts: ${output}`);
 }
 
-async function provision(outputPath: string): Promise<void> {
-  const output = emptyOutput(outputPath);
+/** Installs the locked dependencies of commit into the new directory output. */
+async function provision(commit: string, output: string): Promise<void> {
   const spec: ContainerSpec = {
-    image: nodeImage(readFileSync(join(root, ".nvmrc"), "utf8")),
+    image: nodeImage(commit),
     network: "bridge",
   };
   await withContainer(spec, "art-kit-provision", async (container) => {
     await exec({}, container, ["mkdir", "/tmp/tools"]);
-    const read = (name: string): string => readFileSync(join(root, "node", name), "utf8");
+    const read = (name: string): string => committed(commit, `node/${name}`);
     await writeFile(container, "/tmp/tools/package.json", read("package.json"));
     await writeFile(container, "/tmp/tools/package-lock.json", read("package-lock.json"));
     await exec({ workdir: "/tmp/tools" }, container, [
@@ -342,61 +353,38 @@ async function provision(outputPath: string): Promise<void> {
       "lib/prebuild.mjs",
       "download",
     ]);
-    const node = join(output, "node");
-    mkdirSync(node);
-    partialOutputs.add(node);
-    await copyOut(container, "/tmp/tools/node_modules", join(node, "node_modules"));
-    partialOutputs.delete(node);
+    await copyOut(container, "/tmp/tools/node_modules", output);
   });
-  console.log(`Dependencies: ${output}/node/node_modules`);
+}
+
+async function pack(outputPath: string): Promise<void> {
+  const output = emptyOutput(outputPath);
+  const commit = revision();
+  const scratch = mkdtempSync(join(tmpdir(), "art-kit-dependencies-"));
+  scratchDirectories.add(scratch);
+  // The packing container reads the dependencies as another user.
+  chmodSync(scratch, 0o755);
+  const dependencies = join(scratch, "node_modules");
+  await provision(commit, dependencies);
+  await build(commit, dependencies, output);
+  console.log(`Release artifacts: ${output}`);
 }
 
 // Entry point
 
-interface Command {
-  /** Takes one string per argument named in usage. */
-  handler: (...args: string[]) => Promise<void>;
-  usage: string;
-  summary: string;
-}
+const USAGE =
+  "Usage: node scripts/pack.mts <empty-directory>\n" +
+  "or: make pack OUT=<empty-directory>\n" +
+  "Writes the tarball, SOURCE_COMMIT and SHA256SUMS of the committed HEAD.";
 
-const COMMANDS: Readonly<Record<string, Command>> = {
-  pack: {
-    handler: pack,
-    usage: "Usage: node scripts/container.mts pack <node_modules-directory> <output-directory>",
-    summary: "Build the tarball, SOURCE_COMMIT and SHA256SUMS offline from the committed HEAD.",
-  },
-  provision: {
-    handler: provision,
-    usage: "Usage: node scripts/container.mts provision <output-directory>",
-    summary: "Install the locked Node check dependencies into an empty output directory.",
-  },
-};
-
-function help({ summary, usage }: Command): string {
-  return `${usage}\n  ${summary}`;
-}
-
-const HELP: ReadonlySet<string> = new Set(["--help", "-h"]);
-const [command, ...args] = process.argv.slice(2);
+const args = process.argv.slice(2);
 try {
-  if (HELP.has(command) && args.length === 0) {
-    console.log(Object.values(COMMANDS).map(help).join("\n"));
+  if (args.length === 1 && ["--help", "-h"].includes(args[0])) {
+    console.log(USAGE);
+  } else if (args.length !== 1 || args[0].startsWith("-")) {
+    throw new Failure(USAGE, 2);
   } else {
-    if (!Object.hasOwn(COMMANDS, command)) {
-      throw new Failure(
-        `Usage: node scripts/container.mts <${Object.keys(COMMANDS).join("|")}> ...`,
-        2,
-      );
-    }
-    const selected = COMMANDS[command];
-    if (args.length === 1 && HELP.has(args[0])) {
-      console.log(help(selected));
-    } else if (args.length !== selected.handler.length) {
-      throw new Failure(selected.usage, 2);
-    } else {
-      await selected.handler(...args);
-    }
+    await pack(args[0]);
   }
 } catch (error) {
   console.error(error instanceof Failure ? error.message : error);

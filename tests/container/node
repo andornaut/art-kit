@@ -1,8 +1,10 @@
 #!/bin/sh
 set -eu
-case "$1" in
+action=$1
+shift
+case "$action" in
     check) modes='lint test' ;;
-    lint|test|build) modes=$1 ;;
+    lint|test|build) modes=$action ;;
     *) exit 2 ;;
 esac
 mkdir -p /scratch/tools
@@ -10,8 +12,9 @@ cp node/package.json node/package-lock.json /scratch/tools/
 npm ci --prefix /scratch/tools --ignore-scripts --no-audit --no-fund --maxsockets=1 >&2
 (cd /scratch/tools/node_modules/skia-canvas && node lib/prebuild.mjs download) >&2
 for mode in $modes; do
-    node tests/container/check-node.mts "$mode"
+    if [ "$mode" != test ]; then set --; fi
+    node tests/container/check-node.mts "$mode" "$@"
 done
-if [ "$1" = build ] && [ -d /outputs ]; then
+if [ "$action" = build ] && [ -d /outputs ]; then
     chmod -R a+rwX /outputs/dist
 fi
