@@ -62,7 +62,7 @@ async function encode(
   return new Uint8Array(bytes);
 }
 
-// The image as a lossless WebP.
+/** The image as a lossless WebP. */
 export async function encodeLosslessWebp(image: RgbaImage): Promise<Uint8Array> {
   return encode(LOSSLESS, image);
 }

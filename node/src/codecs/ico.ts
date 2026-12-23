@@ -5,9 +5,11 @@ import { encodeRgbaPng } from "./png.js";
 const MAX_SIDE = 256;
 const PNG_OPTIONS = { deflateLevel: 9, deflateStrategy: 3, filterType: -1 };
 
-// One 32-bit PNG entry per image, ordered by size as Pillow 13.0.0 writes them. Callers supply
-// each size already drawn or resampled; nothing is resized. Sides must be 1..256 and sizes
-// distinct. Pillow 13.0.0 reads every entry back as the supplied RGBA.
+/**
+ * One 32-bit PNG entry per image, ordered by size as Pillow 13.0.0 writes them. Callers supply
+ * each size already drawn or resampled; nothing is resized. Sides must be 1..256 and sizes
+ * distinct. Pillow 13.0.0 reads every entry back as the supplied RGBA.
+ */
 export function encodeIco(images: readonly RgbaImage[]): Uint8Array {
   if (images.length === 0) {
     throw new RangeError("Images must not be empty");

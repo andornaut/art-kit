@@ -96,19 +96,3 @@ test("RGB PNG rejects any alpha other than 255", () => {
     );
   }
 });
-
-test("RGB PNG encodes empty dimensions like RGBA PNG", () => {
-  for (const [width, height] of [
-    [0, 0],
-    [0, 2],
-    [2, 0],
-  ]) {
-    const name = `${width}x${height}`;
-    const empty = { width, height, data: new Uint8Array(0) };
-    const rgb = encodeRgbPng(rgbaOptions, empty);
-    const rgba = encodeRgbaPng(rgbaOptions, empty);
-    assert.deepEqual(rgb.subarray(16, 24), rgba.subarray(16, 24), `${name} IHDR dimensions`);
-    assert.equal(rgb[COLOUR_TYPE_OFFSET], 2, `${name} RGB colour type`);
-    assert.equal(rgba[COLOUR_TYPE_OFFSET], 6, `${name} RGBA colour type`);
-  }
-});

@@ -2,9 +2,9 @@
 import type { RgbaImage } from "../raster/rgbaImage.js";
 
 export interface GifOptions {
-  // Milliseconds per frame, truncated to hundredths of a second.
+  /** Milliseconds per frame, truncated to hundredths of a second. */
   durations: readonly number[];
-  // Loop indefinitely.
+  /** Loop indefinitely. */
   loop: 0;
 }
 
@@ -139,14 +139,16 @@ function tableBits(count: number): number {
   return Math.max(1, Math.ceil(Math.log2(count)));
 }
 
-// Encodes every frame whole. Consecutive identical frames merge into one, adding durations, as
-// Pillow 13.0.0 merges them. Pillow decodes the result to the input frames with the frame count,
-// size, durations and loop it decodes from its own save of the same frames, and to the
-// same pixels whenever its quantizer keeps every colour: always for RGB input of at most 256
-// colours, but not for many-colour RGBA input, where this encoder stays exact and Pillow does not.
-// Fully transparent pixels use a transparency index; partial alpha, more than one fully
-// transparent RGBA value or more than 256 colours in a frame throw RangeError. Frames share a
-// global palette when they hold at most 256 colours together, otherwise each has its own.
+/**
+ * Encodes every frame whole. Consecutive identical frames merge into one, adding durations, as
+ * Pillow 13.0.0 merges them. Pillow decodes the result to the input frames with the frame count,
+ * size, durations and loop it decodes from its own save of the same frames, and to the
+ * same pixels whenever its quantizer keeps every colour: always for RGB input of at most 256
+ * colours, but not for many-colour RGBA input, where this encoder stays exact and Pillow does not.
+ * Fully transparent pixels use a transparency index; partial alpha, more than one fully
+ * transparent RGBA value or more than 256 colours in a frame throw RangeError. Frames share a
+ * global palette when they hold at most 256 colours together, otherwise each has its own.
+ */
 export function encodeGif(options: GifOptions, frames: readonly RgbaImage[]): Uint8Array {
   const { durations, loop } = options;
   if (frames.length === 0) {

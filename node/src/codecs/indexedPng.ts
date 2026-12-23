@@ -51,7 +51,7 @@ export interface IndexedPngOptions {
   memLevel: number;
 }
 
-// Returns undefined when the image exceeds the indexed palette limit.
+/** Returns undefined when the image exceeds the indexed palette limit. */
 export function encodeIndexedPng(
   options: IndexedPngOptions,
   image: RgbaImage,

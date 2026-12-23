@@ -9,8 +9,10 @@ import type { Point, Rgba } from "./types.js";
 // directly, without blending. Coordinates are truncated toward zero. Float arithmetic that Pillow
 // performs in single precision is reproduced with Math.fround.
 
-// Inclusive corner pixels of a shape's box: x1 >= x0 and y1 >= y0, so a box with x0 = x1 is one
-// pixel wide.
+/**
+ * Inclusive corner pixels of a shape's box: x1 >= x0 and y1 >= y0, so a box with x0 = x1 is one
+ * pixel wide.
+ */
 export interface Bounds {
   x0: number;
   y0: number;
@@ -37,7 +39,7 @@ function boxOf({ x0, x1, y0, y1 }: Bounds): Box {
 export interface ShapeStyle {
   fill?: Rgba;
   outline?: Rgba;
-  // Outline width; 0 skips the outline. Defaults to 1.
+  /** Outline width; 0 skips the outline. Defaults to 1. */
   width?: number;
 }
 
@@ -46,10 +48,7 @@ export interface LineStyle {
   width?: number;
 }
 
-export interface ArcStyle {
-  fill: Rgba;
-  width?: number;
-}
+export type ArcStyle = LineStyle;
 
 // Pillow's default ink when neither fill nor outline is given.
 const WHITE: Rgba = [255, 255, 255, 255];
@@ -135,7 +134,7 @@ function drawLines(image: RgbaImage, points: readonly XY[], ink: Rgba, width: nu
 
 /* Public operations: Pillow's ImageDraw methods */
 
-// Pillow ImageDraw.point: one pixel per point.
+/** Pillow ImageDraw.point: one pixel per point. */
 export function point(fill: Rgba, points: readonly Point[], image: RgbaImage): void {
   checkRgba(fill);
   for (const { x, y } of points) {
@@ -143,7 +142,7 @@ export function point(fill: Rgba, points: readonly Point[], image: RgbaImage): v
   }
 }
 
-// Pillow ImageDraw.line: a polyline; width 1 includes the final point.
+/** Pillow ImageDraw.line: a polyline; width 1 includes the final point. */
 export function line(style: LineStyle, points: readonly Point[], image: RgbaImage): void {
   const fill = checkRgba(style.fill);
   const width = checkWidth(style.width ?? 1);
@@ -152,7 +151,7 @@ export function line(style: LineStyle, points: readonly Point[], image: RgbaImag
   }
   drawLines(image, xy(points), fill, width);
 }
-// Pillow ImageDraw.polygon. A wider outline stays inside the filled area.
+/** Pillow ImageDraw.polygon. A wider outline stays inside the filled area. */
 export function polygon(style: ShapeStyle, vertices: readonly Point[], image: RgbaImage): void {
   const points = xy(vertices);
   const [ink, fillInk] = inks(style);
@@ -180,7 +179,7 @@ export function polygon(style: ShapeStyle, vertices: readonly Point[], image: Rg
   drawPolygon(image, points, ink, false, width * 2 - 1, mask);
 }
 
-// Pillow ImageDraw.ellipse within the inclusive bounds.
+/** Pillow ImageDraw.ellipse within the inclusive bounds. */
 export function ellipse(style: ShapeStyle, bounds: Bounds, image: RgbaImage): void {
   const box = boxOf(bounds);
   const [ink, fillInk] = inks(style);
@@ -193,7 +192,7 @@ export function ellipse(style: ShapeStyle, bounds: Bounds, image: RgbaImage): vo
   }
 }
 
-// Pillow ImageDraw.arc: degrees clockwise from three o'clock.
+/** Pillow ImageDraw.arc: degrees clockwise from three o'clock. */
 export function arc(
   style: ArcStyle,
   bounds: Bounds,
@@ -209,7 +208,7 @@ export function arc(
   }
 }
 
-// Pillow ImageDraw.rectangle; the outline is drawn inside the bounds.
+/** Pillow ImageDraw.rectangle; the outline is drawn inside the bounds. */
 export function rectangle(style: ShapeStyle, bounds: Bounds, image: RgbaImage): void {
   const box = boxOf(bounds);
   const [ink, fillInk] = inks(style);

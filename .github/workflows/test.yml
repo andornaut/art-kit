@@ -8,6 +8,13 @@ on:
 permissions:
   contents: read
 
+# A newer run on the same ref cancels a superseded one. Runs on main and tags each get their own
+# group, so none of them is cancelled or displaced while queued. A branch push and its pull
+# request have different refs, so they do not cancel each other.
+concurrency:
+  group: test-${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) && github.run_id || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   # A push or pull request that changes only docs/ runs lint alone; verify reports as skipped.
   # Anything it cannot classify runs every job.

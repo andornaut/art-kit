@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
+import type { BuildValidation } from "./declarations.js";
 import {
   ArtValidationError,
   buildOrder,
@@ -21,8 +22,9 @@ import {
   snapshot,
   unclaimedFiles,
 } from "./snapshot.js";
-import { type BuildValidation, validateOrRegenerate } from "./validation.js";
+import { validateOrRegenerate } from "./validation.js";
 
+export type { BuildValidation } from "./declarations.js";
 export {
   buildOrder,
   type BuildSet,
@@ -31,7 +33,6 @@ export {
   type ModuleDirectory,
   type SetChecks,
 } from "./sets.js";
-export type { BuildValidation } from "./validation.js";
 
 /**
  * Files and directories to snapshot before and after the rebuild. Each must exist after the
@@ -58,17 +59,13 @@ export interface BuildOptions extends SetChecks {
 }
 
 export interface CommandOptions extends BuildOptions {
-  /** Usage text printed after a usage error and, on stdout, for `--help` or `-h`. */
+  /**
+   * Usage text printed through `error` after a usage error and through `log` for `--help` or
+   * `-h`.
+   */
   readonly usage?: string;
   /** Error lines; defaults to `console.error`. */
   readonly error?: (line: string) => void;
-}
-
-export interface BuildResult {
-  /** The sets that ran, in order. */
-  readonly order: readonly string[];
-  /** Present when `check` was given; empty lists, since differences throw `CheckError`. */
-  readonly changes?: Changes;
 }
 
 /** A set's build threw or rejected; `cause` is the original error. */
@@ -139,7 +136,7 @@ function linksToFile(path: string): boolean {
  * set or non-set without a module, and each name listed as both; with `strictOrder`, each set
  * declared before a set it needs. Unknown needs and cycles are left to `buildOrder`.
  */
-export function checkSets(checks: SetChecks, sets: BuildSets): void {
+function checkSets(checks: SetChecks, sets: BuildSets): void {
   const problems = setProblems(checks, checks.modules && moduleNames(checks.modules), sets);
   if (problems.length) {
     throw new RangeError(problems.join("; "));
@@ -168,15 +165,12 @@ export function nodeBuild({ directory }: ModuleDirectory, set: string): () => vo
   };
 }
 
-// Run the sets in order after the self-checks, with the snapshot check around them.
-export async function execute(
-  options: BuildOptions,
-  selected?: readonly string[],
-): Promise<BuildResult> {
-  return executeOrder(options, buildOrder(options.sets, selected));
+// Run the selected sets in build order, with the snapshot check around them.
+async function execute(options: BuildOptions, selected?: readonly string[]): Promise<void> {
+  await executeOrder(options, buildOrder(options.sets, selected));
 }
 
-async function executeOrder(options: BuildOptions, order: readonly string[]): Promise<BuildResult> {
+async function executeOrder(options: BuildOptions, order: readonly string[]): Promise<void> {
   const { check, log = console.log, sets } = options;
   const before = check && (await snapshot(check.paths));
   const started = performance.now();
@@ -193,7 +187,7 @@ async function executeOrder(options: BuildOptions, order: readonly string[]): Pr
   const seconds = ((performance.now() - started) / 1000).toFixed(0);
   log(`built ${order.length} set${order.length === 1 ? "" : "s"} in ${seconds}s`);
   if (!check || !before) {
-    return { order };
+    return;
   }
   const missing = await missingPaths(check.paths);
   if (missing.length) {
@@ -216,7 +210,6 @@ async function executeOrder(options: BuildOptions, order: readonly string[]): Pr
   if (found) {
     throw new CheckError(changes);
   }
-  return { changes, order };
 }
 
 const HELP: ReadonlySet<string> = new Set(["--help", "-h"]);

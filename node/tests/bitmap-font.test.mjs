@@ -138,20 +138,22 @@ test("bitmap font distinguishes glyph rectangles from alpha ink and retains hidd
 
 test("bitmap font rejects unsupported XML layouts and corrupt scalar, count and rect data", () => {
   const duplicate = /<char\b[^>]*\/>/.exec(fixture.xml)[0];
-  for (const xml of [
-    fixture.xml.replace('packed="0"', 'packed="1"'),
-    fixture.xml.replace('pages="1"', 'pages="2"'),
-    fixture.xml.replace('chnl="15"', 'chnl="8"'),
-    fixture.xml.replace('count="6"', 'count="7"'),
-    fixture.xml.replace('width="2"', 'width="8"'),
-    fixture.xml.replace('id="65"', 'id="55296"'),
-    fixture.xml.replace("&amp;", "&external;"),
-    `<!DOCTYPE font SYSTEM "unresolved"><font/>`,
-    fixture.xml.replace("</chars>", `${duplicate}</chars>`),
-    fixture.xml.replace("</chars>", "</pages>"),
-    fixture.xml.replace('xadvance="3"', 'xadvance="3.5"'),
+  for (const [name, xml] of [
+    ["channel packing", fixture.xml.replace('packed="0"', 'packed="1"')],
+    ["two pages", fixture.xml.replace('pages="1"', 'pages="2"')],
+    ["a single-channel glyph", fixture.xml.replace('chnl="15"', 'chnl="8"')],
+    ["a wrong char count", fixture.xml.replace('count="6"', 'count="7"')],
+    ["a glyph rect outside the atlas", fixture.xml.replace('width="2"', 'width="8"')],
+    ["a surrogate glyph id", fixture.xml.replace('id="65"', 'id="55296"')],
+    ["an external entity", fixture.xml.replace("&amp;", "&external;")],
+    ["a DTD", `<!DOCTYPE font SYSTEM "unresolved"><font/>`],
+    ["a repeated glyph", fixture.xml.replace("</chars>", `${duplicate}</chars>`)],
+    ["a mismatched end tag", fixture.xml.replace("</chars>", "</pages>")],
+    ["a fractional metric", fixture.xml.replace('xadvance="3"', 'xadvance="3.5"')],
+    ["a repeated attribute", fixture.xml.replace('id="65"', 'id="65" id="65"')],
+    ["a glyph on page 1", fixture.xml.replace(' page="0"', ' page="1"')],
   ]) {
-    assert.throws(() => readBitmapFont(xml), RangeError);
+    assert.throws(() => readBitmapFont(xml), RangeError, name);
   }
 });
 

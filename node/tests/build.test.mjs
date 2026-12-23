@@ -6,12 +6,16 @@ import test from "node:test";
 
 import { buildCommand, buildOrder, nodeBuild } from "@andornaut/art-kit/build/build";
 
-const entry = import.meta.resolve("@andornaut/art-kit/build/build");
-const { checkSets, execute } = await import(new URL("./build.js", entry));
-
-async function runBuilds(options, selected) {
-  checkSets(options, options.sets);
-  return execute(options, selected);
+// The exit status of buildCommand with its log lines, its error lines and the change lines among
+// the log lines.
+async function command(options, argv = []) {
+  const lines = [];
+  const errors = [];
+  const status = await buildCommand(
+    { ...options, error: (line) => errors.push(line), log: (line) => lines.push(line) },
+    argv,
+  );
+  return { changes: lines.filter((line) => /^[ADM!]\t/.test(line)), errors, lines, status };
 }
 
 // The error classes are internal; callers identify them by name.
@@ -124,7 +128,7 @@ for (const { entries, error, message, name, selected } of invalid) {
   });
 }
 
-test("runBuilds runs sequentially in order and logs each set", async () => {
+test("buildCommand runs sequentially in order and logs each set", async () => {
   const events = [];
   const sets = {
     slow: {
@@ -143,25 +147,11 @@ test("runBuilds runs sequentially in order and logs each set", async () => {
       },
     },
   };
-  const lines = [];
-  const result = await runBuilds({ sets, log: (line) => lines.push(line) });
-  assert.deepEqual(result.order, ["slow", "sync"]);
+  const { lines, status } = await command({ sets });
+  assert.equal(status, 0);
   assert.deepEqual(events, ["slow start", "slow end", "sync"]);
   assert.deepEqual(lines.slice(0, 2), ["build slow", "build sync"]);
   assert.match(lines[2], /^built 2 sets in \d+s$/);
-});
-
-test("runBuilds names the failing set and stops", async () => {
-  const ran = [];
-  const sets = table([["a"], ["b", ["a"]], ["c", ["b"]]], ran, "b");
-  await assert.rejects(runBuilds({ sets, log: () => {} }), (caught) => {
-    assert.ok(named(caught, "BuildError"));
-    assert.equal(caught.set, "b");
-    assert.equal(caught.message, "b build failed: b broke");
-    assert.equal(caught.cause.message, "b broke");
-    return true;
-  });
-  assert.deepEqual(ran, ["a"]);
 });
 
 async function scratch(t) {
@@ -185,7 +175,7 @@ const checks = [
     changes: undefined,
   },
   {
-    name: "added, removed and changed paths are reported sorted",
+    name: "added, removed and changed paths are reported sorted by path",
     edit: async (dir) => {
       await writeFile(join(dir, "out", "edit.txt"), "after");
       await writeFile(join(dir, "out", "b-new.txt"), "new");
@@ -193,11 +183,14 @@ const checks = [
       await rm(join(dir, "out", "nested", "gone.txt"));
       await writeFile(join(dir, "single.txt"), "two");
     },
-    changes: (dir) => ({
-      added: [join(dir, "out", "a-new.txt"), join(dir, "out", "b-new.txt")],
-      removed: [join(dir, "out", "nested", "gone.txt")],
-      changed: [join(dir, "out", "edit.txt"), join(dir, "single.txt")],
-    }),
+    changes: (dir) => [
+      `A\t${join(dir, "out", "a-new.txt")}`,
+      `A\t${join(dir, "out", "b-new.txt")}`,
+      `M\t${join(dir, "out", "edit.txt")}`,
+      `D\t${join(dir, "out", "nested", "gone.txt")}`,
+      `M\t${join(dir, "single.txt")}`,
+    ],
+    error: "the rebuild changed 5 paths under the check paths",
   },
   {
     name: "a retargeted symbolic link is changed",
@@ -205,25 +198,20 @@ const checks = [
       await rm(join(dir, "out", "link"));
       await symlink("edit.txt", join(dir, "out", "link"));
     },
-    changes: (dir) => ({ added: [], removed: [], changed: [join(dir, "out", "link")] }),
+    changes: (dir) => [`M\t${join(dir, "out", "link")}`],
+    error: "the rebuild changed 1 path under the check paths",
   },
 ];
 
-for (const { changes, edit, name } of checks) {
-  test(`runBuilds check: ${name}`, async (t) => {
+for (const { changes, edit, error, name } of checks) {
+  test(`buildCommand --check: ${name}`, async (t) => {
     const dir = await scratch(t);
     const sets = { only: { build: () => edit(dir) } };
     const check = { paths: [join(dir, "out"), join(dir, "single.txt")] };
-    const run = runBuilds({ sets, check, log: () => {} });
-    if (!changes) {
-      assert.deepEqual((await run).changes, { added: [], removed: [], changed: [] });
-      return;
-    }
-    await assert.rejects(run, (caught) => {
-      assert.ok(named(caught, "CheckError"));
-      assert.deepEqual(caught.changes, changes(dir));
-      return true;
-    });
+    const result = await command({ check, sets }, ["--check"]);
+    assert.deepEqual(result.changes, changes ? changes(dir) : []);
+    assert.deepEqual(result.errors, error ? [error] : []);
+    assert.equal(result.status, error ? 1 : 0);
   });
 }
 
@@ -234,11 +222,8 @@ test("the check names a path still missing after the rebuild, not one it created
   const sets = { only: { build: () => writeFile(created, "new") } };
   const message = `Check path ${missing} must exist after the rebuild`;
   const check = { paths: [join(dir, "out"), created, missing] };
-  await assert.rejects(runBuilds({ check, log: () => {}, sets }), { message, name: "RangeError" });
-  await rm(created);
-  const errors = [];
-  const options = { check, error: (line) => errors.push(line), log: () => {}, sets };
-  assert.equal(await buildCommand(options, ["--check"]), 1);
+  const { errors, status } = await command({ check, sets }, ["--check"]);
+  assert.equal(status, 1);
   assert.deepEqual(errors, [message]);
 });
 
@@ -311,34 +296,6 @@ for (const {
     assert.deepEqual(failing ? errors.slice(-1) : errors, expectedErrors);
   });
 }
-
-test("buildCommand --check prints changes sorted and exits 1", async (t) => {
-  const dir = await scratch(t);
-  const lines = [];
-  const errors = [];
-  const sets = {
-    writer: {
-      build: async () => {
-        await writeFile(join(dir, "out", "edit.txt"), "after");
-        await writeFile(join(dir, "out", "added.txt"), "new");
-        await rm(join(dir, "out", "keep.txt"));
-      },
-    },
-  };
-  const options = {
-    sets,
-    check: { paths: [join(dir, "out")] },
-    log: (line) => lines.push(line),
-    error: (line) => errors.push(line),
-  };
-  assert.equal(await buildCommand(options, ["--check"]), 1);
-  assert.deepEqual(lines.slice(-3), [
-    `A\t${join(dir, "out", "added.txt")}`,
-    `M\t${join(dir, "out", "edit.txt")}`,
-    `D\t${join(dir, "out", "keep.txt")}`,
-  ]);
-  assert.deepEqual(errors, ["the rebuild changed 3 paths under the check paths"]);
-});
 
 test("buildCommand exits 1 on a cycle", async () => {
   const errors = [];
@@ -413,63 +370,50 @@ const selfChecks = [
 ];
 
 for (const { checks, entries, files, name, problems } of selfChecks) {
-  test(`checkSets: ${name}`, async (t) => {
+  test(`buildCommand self-checks: ${name}`, async (t) => {
     const dir = await moduleDir(t, files);
     const options = checks.modules
       ? { ...checks, modules: { ...checks.modules, directory: dir } }
       : checks;
-    const run = () => checkSets(options, table(entries));
+    const ran = [];
+    const { errors, status } = await command({ ...options, sets: table(entries, ran) });
     if (!problems) {
-      run();
+      assert.equal(status, 0);
+      assert.deepEqual(errors, []);
       return;
     }
-    assert.throws(run, (caught) => {
-      assert.ok(caught instanceof RangeError);
-      assert.equal(caught.message, problems(dir).join("; "));
-      return true;
-    });
+    assert.equal(status, 1);
+    assert.deepEqual(errors, [problems(dir).join("; ")]);
+    // The self-checks run before any build.
+    assert.deepEqual(ran, []);
   });
 }
 
-test("checkSets counts regular files and symlinks to files as modules", async (t) => {
+test("the module self-check counts regular files and symlinks to files as modules", async (t) => {
   const dir = await moduleDir(t, ["a.ts", "target.txt"]);
   await mkdir(join(dir, "folder.ts"));
   await symlink("target.txt", join(dir, "linked.ts"));
   await symlink("folder.ts", join(dir, "folder-link.ts"));
   await symlink("absent", join(dir, "dangling.ts"));
   await symlink("loop.ts", join(dir, "loop.ts"));
-  const checks = { modules: { directory: dir, nonSets: [] } };
-  checkSets(checks, table([["a"], ["linked"]]));
-  assert.throws(() => checkSets(checks, table([["a"], ["linked"], ["folder"]])), {
-    name: "RangeError",
-    message: `Set folder must have a module at ${join(dir, "folder.ts")}`,
-  });
-  assert.throws(
-    () => checkSets({ modules: { ...checks.modules, directory: join(dir, "absent") } }, {}),
+  const modules = { directory: dir, nonSets: [] };
+  const passing = await command({ modules, sets: table([["a"], ["linked"]]) });
+  assert.deepEqual([passing.status, passing.errors], [0, []]);
+  const failing = await command({ modules, sets: table([["a"], ["linked"], ["folder"]]) });
+  assert.deepEqual(
+    [failing.status, failing.errors],
+    [1, [`Set folder must have a module at ${join(dir, "folder.ts")}`]],
+  );
+  await assert.rejects(
+    command({ modules: { ...modules, directory: join(dir, "absent") }, sets: {} }),
     { code: "ENOENT" },
   );
-});
-
-test("runBuilds runs the self-checks before any build", async (t) => {
-  const dir = await moduleDir(t, ["a.ts"]);
-  const ran = [];
-  const options = {
-    log: () => {},
-    modules: { directory: dir, nonSets: [] },
-    sets: table([["a"], ["b"]], ran),
-  };
-  await assert.rejects(runBuilds(options), /^RangeError: Set b must have a module at /);
-  assert.deepEqual(ran, []);
 });
 
 test("strictOrder runs a valid table in declaration order", async () => {
   const ran = [];
   const sets = table([["c"], ["a", ["c"]], ["b"]], ran);
-  assert.deepEqual((await runBuilds({ log: () => {}, sets, strictOrder: true })).order, [
-    "c",
-    "a",
-    "b",
-  ]);
+  assert.equal((await command({ sets, strictOrder: true })).status, 0);
   assert.deepEqual(ran, ["c", "a", "b"]);
 });
 
@@ -561,15 +505,13 @@ for (const { args, error, name, set } of spawns) {
   });
 }
 
-test("nodeBuild failures become a BuildError naming the set", async (t) => {
+test("a nodeBuild failure exits 1 naming the set", async (t) => {
   const dir = await moduleDir(t, []);
   await writeFile(join(dir, "broken.ts"), "process.exitCode = 1;\n");
   const sets = { broken: { build: nodeBuild({ directory: dir }, "broken") } };
-  await assert.rejects(runBuilds({ log: () => {}, sets }), (caught) => {
-    assert.ok(named(caught, "BuildError"));
-    assert.equal(caught.message, "broken build failed: exit 1");
-    return true;
-  });
+  const { errors, status } = await command({ sets });
+  assert.equal(status, 1);
+  assert.equal(errors.at(-1), "broken build failed: exit 1");
 });
 
 test("outputs check fails on files no set output or static entry claims", async (t) => {
@@ -582,43 +524,29 @@ test("outputs check fails on files no set output or static entry claims", async 
     other: { build: () => {}, outputs: [out("edit.txt"), out("link")] },
   };
   const check = { outputs: true, paths: [out()], static: [out("LICENSE.txt")] };
-  await assert.rejects(runBuilds({ check, log: () => {}, sets }, ["keep"]), (caught) => {
-    assert.ok(named(caught, "CheckError"));
-    assert.deepEqual(caught.changes, {
-      added: [],
-      changed: [],
-      removed: [],
-      unclaimed: [out("nested", "gone.txt")],
-    });
-    assert.equal(
-      caught.message,
-      "the check found 1 path outside every set output and static entry",
-    );
-    return true;
-  });
-  const lines = [];
-  const errors = [];
-  const command = {
-    check,
-    error: (line) => errors.push(line),
-    log: (line) => lines.push(line),
-    sets,
+  const unclaimed = {
+    changes: [`!\t${out("nested", "gone.txt")}`],
+    errors: ["the check found 1 path outside every set output and static entry"],
+    status: 1,
   };
-  assert.equal(await buildCommand(command, ["--check", "keep"]), 1);
-  assert.deepEqual(lines.slice(-1), [`!\t${out("nested", "gone.txt")}`]);
+  const result = async (options, argv) => {
+    const { changes, errors, status } = await command(options, argv);
+    return { changes, errors, status };
+  };
+  const clean = { changes: [], errors: [], status: 0 };
+  assert.deepEqual(await result({ check, sets }, ["--check", "keep"]), unclaimed);
   await rm(out("nested"), { recursive: true });
-  assert.deepEqual(
-    (await runBuilds({ check, log: () => {}, sets }, ["keep"])).changes.unclaimed,
-    [],
-  );
+  assert.deepEqual(await result({ check, sets }, ["--check", "keep"]), clean);
+  // A claimed directory claims every file under it.
   const directory = { ...sets, keep: { ...sets.keep, outputs: [out()] } };
   await writeFile(out("stray.txt"), "x");
-  assert.equal((await runBuilds({ check, log: () => {}, sets: directory })).order.length, 2);
-  await assert.rejects(runBuilds({ check, log: () => {}, sets }), (caught) =>
-    named(caught, "CheckError"),
-  );
+  assert.deepEqual(await result({ check, sets: directory }, ["--check"]), clean);
+  assert.deepEqual(await result({ check, sets }, ["--check"]), {
+    ...unclaimed,
+    changes: [`!\t${out("stray.txt")}`],
+  });
   // Without outputs: true, unclaimed files are not checked.
-  await runBuilds({ check: { paths: [out()] }, log: () => {}, sets });
+  assert.deepEqual(await result({ check: { paths: [out()] }, sets }, ["--check"]), clean);
 });
 
 test("build exports only its public API", async () => {

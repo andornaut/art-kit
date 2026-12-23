@@ -326,6 +326,33 @@ test("a producer that skips a stale output fails and preserves the prior files a
   assert.deepEqual(await receipt(), before);
 });
 
+test("a failed first regeneration deletes the outputs it created", async (t) => {
+  const { options, run } = await fixture(t);
+  options.sets.preview.build = async () => {
+    throw new Error("producer failed");
+  };
+  assert.match(await run("--regenerate-all", 1, ["tiles", "atlas"]), /producer failed/);
+  assert.deepEqual(await readdir("output"), ["LICENSE.txt"]);
+  assert.deepEqual(await readdir("."), ["inputs", "output"]);
+});
+
+test("a producer that changes another set's output cannot seal a new receipt", async (t) => {
+  const { options, run, seal } = await fixture(t);
+  const before = await seal();
+  await writeFile("inputs/caption.txt", "changed caption");
+  const build = options.sets.preview.build;
+  options.sets.preview.build = async () => {
+    await build();
+    await writeFile("output/terrain.txt", "overwritten");
+  };
+  assert.match(
+    await run("--regenerate", 1, ["preview"]),
+    /Regeneration changed output outside the selected sets: output\/terrain\.txt/,
+  );
+  assert.equal(await file("output/card.txt"), "caption");
+  assert.deepEqual(await receipt(), before);
+});
+
 test("the JSON plan reports an input change and downstream outputs without launching producers", async (t) => {
   const { run, seal } = await fixture(t);
   const before = await seal();
@@ -346,30 +373,46 @@ test("the JSON plan reports an input change and downstream outputs without launc
   assert.deepEqual(await receipt(), before);
 });
 
-test("a second regeneration cannot change outputs while a producer is running", async (t) => {
-  const { options, run, seal } = await fixture(t);
-  await seal();
-  await writeFile("inputs/caption.txt", "changed caption");
-
-  const entered = Promise.withResolvers();
-  const finish = Promise.withResolvers();
-  const build = options.sets.preview.build;
-  options.sets.preview.build = async () => {
-    entered.resolve();
-    await finish.promise;
-    await build();
-  };
-  const first = buildCommand(options, ["--regenerate"]);
-  try {
-    await Promise.race([entered.promise, first]);
-    assert.match(await run("--regenerate", 1), /already holds fingerprints\.json\.lock/);
-  } finally {
-    finish.resolve();
-    assert.equal(await first, 0);
-  }
-  await run("--validate", 0);
-  assert.equal(await file("output/card.txt"), "changed caption");
+test("a receipt path that is a directory fails before the lock or any producer", async (t) => {
+  const { run } = await fixture(t);
+  await mkdir(manifest);
+  await writeFile(join(manifest, "stray.txt"), "x");
+  assert.match(
+    await run("--regenerate-all", 1),
+    /Art validation manifest must be a file: fingerprints\.json/,
+  );
+  assert.deepEqual(await readdir("."), [manifest, "inputs", "output"]);
 });
+
+// Without the lock the second run waits on the first producer forever, so the timeout fails it.
+test(
+  "a second regeneration cannot change outputs while a producer is running",
+  { timeout: 10_000 },
+  async (t) => {
+    const { options, run, seal } = await fixture(t);
+    await seal();
+    await writeFile("inputs/caption.txt", "changed caption");
+
+    const entered = Promise.withResolvers();
+    const finish = Promise.withResolvers();
+    const build = options.sets.preview.build;
+    options.sets.preview.build = async () => {
+      entered.resolve();
+      await finish.promise;
+      await build();
+    };
+    const first = buildCommand(options, ["--regenerate"]);
+    try {
+      await Promise.race([entered.promise, first]);
+      assert.match(await run("--regenerate", 1), /already holds fingerprints\.json\.lock/);
+    } finally {
+      finish.resolve();
+      assert.equal(await first, 0);
+    }
+    await run("--validate", 0);
+    assert.equal(await file("output/card.txt"), "changed caption");
+  },
+);
 
 test("watched dependencies skip untouched consumers and rebuild when exports differ", async (t) => {
   const { options, run, seal } = await fixture(t);

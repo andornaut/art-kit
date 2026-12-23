@@ -1,6 +1,6 @@
 export type Colour = string | null;
 export type Frame = Colour[][];
-// The outline colour for a clear pixel beside colour, or null to leave it clear.
+/** The outline colour for a clear pixel beside colour, or null to leave it clear. */
 export type Edge = (colour: string) => Colour;
 type Point = readonly [number, number];
 export interface OutlineOptions {
@@ -86,6 +86,12 @@ export function flipped(frame: Frame): Frame {
   return frame.map((row) => [...row].reverse());
 }
 
+// The colour at diagonal position d of a shaded shape: shade towards the bottom-right, light
+// towards the top-left, else the base colour.
+function shaded(d: number, c: Colour, sh: Colour, li: Colour): Colour {
+  return sh && d > 0.5 ? sh : li && d < -0.72 ? li : c;
+}
+
 export class Grid {
   palette: Readonly<Record<string, string>>;
   w: number;
@@ -160,8 +166,7 @@ export class Grid {
         const dx = (x + 0.5 - cx) / rx,
           dy = (y + 0.5 - cy) / ry;
         if (dx * dx + dy * dy <= 1) {
-          const d = 0.7 * (dx + dy);
-          this.p(x, y, sh && d > 0.5 ? sh : li && d < -0.72 ? li : c);
+          this.p(x, y, shaded(0.7 * (dx + dy), c, sh, li));
         }
       }
     }
@@ -181,8 +186,7 @@ export class Grid {
         const dx = Math.abs(x + 0.5 - cx) / rx,
           dy = Math.abs(y + 0.5 - cy) / ry;
         if (dx ** power + dy ** power <= 1) {
-          const d = 0.7 * ((x + 0.5 - cx) / rx + (y + 0.5 - cy) / ry);
-          this.p(x, y, sh && d > 0.5 ? sh : li && d < -0.72 ? li : c);
+          this.p(x, y, shaded(0.7 * ((x + 0.5 - cx) / rx + (y + 0.5 - cy) / ry), c, sh, li));
         }
       }
     }

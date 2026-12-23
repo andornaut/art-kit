@@ -35,6 +35,65 @@ async function regularFileExists(root: string, path: string): Promise<boolean> {
   return true;
 }
 
+type BackupDirectory = Awaited<ReturnType<typeof createBackup>>;
+
+async function createBackup(checkout: string, manifest: string) {
+  await regularFileExists(checkout, manifest);
+  const directory = await mkdtemp(join(dirname(join(checkout, manifest)), ".art-output-backup-"));
+  const relativeDirectory = posix.join(posix.dirname(manifest), basename(directory));
+  const originalDirectory = await lstat(directory);
+  return { directory, originalDirectory, relativeDirectory };
+}
+
+async function checkBackupDirectory(checkout: string, current: BackupDirectory): Promise<void> {
+  const { directory, originalDirectory, relativeDirectory } = current;
+  const stat = await statWithin(checkout, relativeDirectory);
+  if (
+    !stat?.isDirectory() ||
+    stat.dev !== originalDirectory.dev ||
+    stat.ino !== originalDirectory.ino
+  ) {
+    throw new ArtValidationError(`Art output backup directory changed: ${directory}`);
+  }
+}
+
+async function restore(checkout: string, current: BackupDirectory, path: string): Promise<void> {
+  await checkBackupDirectory(checkout, current);
+  const { relativeDirectory } = current;
+  const backup = `${relativeDirectory}/${path}`;
+  if (!(await regularFileExists(checkout, backup))) {
+    throw new ArtValidationError(`Missing art output backup: ${backup}`);
+  }
+  const file = join(checkout, path);
+  await mkdir(dirname(file), { recursive: true });
+  await rename(join(checkout, backup), file);
+}
+
+// Restore each prepared path in reverse order: move its backup back, or delete an output that had
+// none. Returns the failures, so one path cannot stop the rest.
+async function rollBack(
+  checkout: string,
+  tracked: ReadonlyMap<string, BackupDirectory | undefined>,
+): Promise<unknown[]> {
+  const failures: unknown[] = [];
+  for (const [path, savedIn] of [...tracked].reverse()) {
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      const exists = await regularFileExists(checkout, path);
+      if (savedIn) {
+        // eslint-disable-next-line no-await-in-loop
+        await restore(checkout, savedIn, path);
+      } else if (exists) {
+        // eslint-disable-next-line no-await-in-loop
+        await unlink(join(checkout, path));
+      }
+    } catch (error) {
+      failures.push(error);
+    }
+  }
+  return failures;
+}
+
 /** Move replacement files aside while a single producer runs and seals its outputs. */
 export async function withFreshOutputs<T>(
   root: string,
@@ -57,7 +116,6 @@ export async function withOutputTransaction<T>(
   manifest: string,
   run: (prepare: (paths: readonly string[]) => Promise<void>) => Promise<T>,
 ): Promise<T> {
-  type BackupDirectory = Awaited<ReturnType<typeof createBackup>>;
   const checkout = resolve(root);
   const tracked = new Map<string, BackupDirectory | undefined>();
   let backup: BackupDirectory | undefined;
@@ -65,43 +123,11 @@ export async function withOutputTransaction<T>(
   let closed = false;
   let result: T;
 
-  async function createBackup() {
-    await regularFileExists(checkout, manifest);
-    const directory = await mkdtemp(join(dirname(join(checkout, manifest)), ".art-output-backup-"));
-    const relativeDirectory = posix.join(posix.dirname(manifest), basename(directory));
-    const originalDirectory = await lstat(directory);
-    return { directory, originalDirectory, relativeDirectory };
-  }
-
-  async function checkBackupDirectory(current: BackupDirectory): Promise<void> {
-    const { directory, originalDirectory, relativeDirectory } = current;
-    const stat = await statWithin(checkout, relativeDirectory);
-    if (
-      !stat?.isDirectory() ||
-      stat.dev !== originalDirectory.dev ||
-      stat.ino !== originalDirectory.ino
-    ) {
-      throw new ArtValidationError(`Art output backup directory changed: ${directory}`);
-    }
-  }
-
   async function cleanup(): Promise<void> {
     if (backup) {
-      await checkBackupDirectory(backup);
+      await checkBackupDirectory(checkout, backup);
       await rm(backup.directory, { recursive: true });
     }
-  }
-
-  async function restore(current: BackupDirectory, path: string): Promise<void> {
-    await checkBackupDirectory(current);
-    const { relativeDirectory } = current;
-    const backup = `${relativeDirectory}/${path}`;
-    if (!(await regularFileExists(checkout, backup))) {
-      throw new ArtValidationError(`Missing art output backup: ${backup}`);
-    }
-    const file = join(checkout, path);
-    await mkdir(dirname(file), { recursive: true });
-    await rename(join(checkout, backup), file);
   }
 
   async function preparePaths(paths: readonly string[]): Promise<void> {
@@ -118,10 +144,10 @@ export async function withOutputTransaction<T>(
       // eslint-disable-next-line no-await-in-loop
       if (await regularFileExists(checkout, path)) {
         // eslint-disable-next-line no-await-in-loop
-        savedIn = backup ?? (await createBackup());
+        savedIn = backup ?? (await createBackup(checkout, manifest));
         backup ??= savedIn;
         // eslint-disable-next-line no-await-in-loop
-        await checkBackupDirectory(savedIn);
+        await checkBackupDirectory(checkout, savedIn);
         const destination = `${savedIn.relativeDirectory}/${path}`;
         // eslint-disable-next-line no-await-in-loop
         if (await statWithin(checkout, destination)) {
@@ -155,22 +181,7 @@ export async function withOutputTransaction<T>(
   } catch (cause) {
     closed = true;
     await pending.catch(() => undefined);
-    const failures: unknown[] = [];
-    for (const [path, savedIn] of [...tracked].reverse()) {
-      try {
-        // eslint-disable-next-line no-await-in-loop
-        const exists = await regularFileExists(checkout, path);
-        if (savedIn) {
-          // eslint-disable-next-line no-await-in-loop
-          await restore(savedIn, path);
-        } else if (exists) {
-          // eslint-disable-next-line no-await-in-loop
-          await unlink(join(checkout, path));
-        }
-      } catch (error) {
-        failures.push(error);
-      }
-    }
+    const failures = await rollBack(checkout, tracked);
     if (!failures.length) {
       try {
         await cleanup();

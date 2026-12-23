@@ -93,39 +93,29 @@ execFileSync(
 );
 const archive = `${work}/andornaut-art-kit-${version}.tgz`;
 const install = `${work}/installed`;
+const installed = `${install}/node_modules/@andornaut/art-kit`;
 mkdirSync(`${install}/node_modules/@andornaut`, { recursive: true });
 execFileSync("tar", ["-xzf", archive, "-C", `${install}/node_modules/@andornaut`]);
-renameSync(
-  `${install}/node_modules/@andornaut/package`,
-  `${install}/node_modules/@andornaut/art-kit`,
-);
+renameSync(`${install}/node_modules/@andornaut/package`, installed);
 for (const name of Object.keys(descriptor.peerDependencies)) {
   if (name.startsWith("@")) {
     mkdirSync(`${install}/node_modules/${name.split("/")[0]}`, { recursive: true });
   }
   symlinkSync(`${dependencies}/${name}`, `${install}/node_modules/${name}`);
 }
-const installedManifest = JSON.parse(
-  readFileSync(`${install}/node_modules/@andornaut/art-kit/package.json`, "utf8"),
-);
-if (
-  readFileSync(`${install}/node_modules/@andornaut/art-kit/SOURCE_COMMIT`, "utf8") !==
-  `${revision}\n`
-) {
+const installedManifest = JSON.parse(readFileSync(`${installed}/package.json`, "utf8"));
+if (readFileSync(`${installed}/SOURCE_COMMIT`, "utf8") !== `${revision}\n`) {
   throw new Error("Installed source identity differs");
 }
 if (
-  readdirSync(`${install}/node_modules/@andornaut/art-kit`, {
+  readdirSync(installed, {
     encoding: "utf8",
     recursive: true,
   }).some((path) => /(?:^|\/)fixtures(?:\/|$)|\.(?:ttf|otf|woff2?)$/i.test(path))
 ) {
   throw new Error("Font fixtures must not be published");
 }
-if (
-  installedManifest.version !== version ||
-  existsSync(`${install}/node_modules/@andornaut/art-kit/src`)
-) {
+if (installedManifest.version !== version || existsSync(`${installed}/src`)) {
   throw new Error("Invalid compiled package");
 }
 const subpaths = Object.keys(descriptor.exports).map((path) => path.slice(2));

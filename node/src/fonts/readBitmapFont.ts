@@ -46,6 +46,47 @@ function numberAttribute(
   return integer(`${key} attribute`, min, max, Number(attrs[key]));
 }
 
+const ELEMENT_PATHS = [
+  "font",
+  "font/info",
+  "font/common",
+  "font/pages",
+  "font/pages/page",
+  "font/chars",
+  "font/chars/char",
+  "font/kernings",
+  "font/kernings/kerning",
+];
+const LEAVES = ["info", "common", "page", "char", "kerning"];
+
+// The unquoted attributes of a start tag; a repeated attribute throws.
+function attributesOf(tag: string): Record<string, string> {
+  const attrs: Record<string, string> = Object.create(null);
+  for (const [, key, , value] of tag.matchAll(/([A-Za-z][A-Za-z0-9]*)\s*=\s*(["'])(.*?)\2/gs)) {
+    if (Object.hasOwn(attrs, key)) {
+      throw new RangeError(`XML attribute ${key} must be unique`);
+    }
+    attrs[key] = unquote(value);
+  }
+  return attrs;
+}
+
+// The glyph of a char element on page 0 with all four channels.
+function glyphOf(attrs: Record<string, string>): BitmapGlyph {
+  numberAttribute(attrs, "page", 0, 0);
+  numberAttribute(attrs, "chnl", 15, 15);
+  return {
+    height: numberAttribute(attrs, "height", 0),
+    id: scalar(numberAttribute(attrs, "id")),
+    width: numberAttribute(attrs, "width", 0),
+    x: numberAttribute(attrs, "x", 0),
+    xadvance: numberAttribute(attrs, "xadvance"),
+    xoffset: numberAttribute(attrs, "xoffset"),
+    y: numberAttribute(attrs, "y", 0),
+    yoffset: numberAttribute(attrs, "yoffset"),
+  };
+}
+
 /**
  * Read glyphAtlas's padded/packed atlas XML and the same single-page Chibi dialect. Supports
  * quoted attributes with XML's five named entities and numeric references. Containers are font,
@@ -109,29 +150,10 @@ export function readBitmapFont(xml: string): BitmapFont {
       }
       continue;
     }
-    const attrs: Record<string, string> = Object.create(null);
-    for (const [, key, , value] of tag.matchAll(/([A-Za-z][A-Za-z0-9]*)\s*=\s*(["'])(.*?)\2/gs)) {
-      if (Object.hasOwn(attrs, key)) {
-        throw new RangeError(`XML attribute ${key} must be unique`);
-      }
-      attrs[key] = unquote(value);
-    }
+    const attrs = attributesOf(tag);
     const path = [...stack, name].join("/");
-    const leaf = ["info", "common", "page", "char", "kerning"].includes(name);
-    if (
-      ![
-        "font",
-        "font/info",
-        "font/common",
-        "font/pages",
-        "font/pages/page",
-        "font/chars",
-        "font/chars/char",
-        "font/kernings",
-        "font/kernings/kerning",
-      ].includes(path) ||
-      (leaf && !tag.endsWith("/>"))
-    ) {
+    const leaf = LEAVES.includes(name);
+    if (!ELEMENT_PATHS.includes(path) || (leaf && !tag.endsWith("/>"))) {
       throw new RangeError(`BMFont element ${path} must be supported`);
     }
     if (name !== "char" && name !== "kerning") {
@@ -160,18 +182,7 @@ export function readBitmapFont(xml: string): BitmapFont {
     } else if (name === "kernings") {
       kerningCount = numberAttribute(attrs, "count", 0);
     } else if (name === "char") {
-      numberAttribute(attrs, "page", 0, 0);
-      numberAttribute(attrs, "chnl", 15, 15);
-      const g: BitmapGlyph = {
-        height: numberAttribute(attrs, "height", 0),
-        id: scalar(numberAttribute(attrs, "id")),
-        width: numberAttribute(attrs, "width", 0),
-        x: numberAttribute(attrs, "x", 0),
-        xadvance: numberAttribute(attrs, "xadvance"),
-        xoffset: numberAttribute(attrs, "xoffset"),
-        y: numberAttribute(attrs, "y", 0),
-        yoffset: numberAttribute(attrs, "yoffset"),
-      };
+      const g = glyphOf(attrs);
       if (glyphs.has(g.id)) {
         throw new RangeError(`Glyph code point ${g.id} must be unique`);
       }

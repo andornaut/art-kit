@@ -7,7 +7,7 @@ import { PNG } from "pngjs";
 import type { RgbaImage } from "../raster/rgbaImage.js";
 import { headerData, pngFile } from "./pngChunks.js";
 
-// A PNG's pixels, whatever its colour type, as 8-bit RGBA.
+/** A PNG's pixels, whatever its colour type, as 8-bit RGBA. */
 export function decodePng(bytes: Uint8Array): RgbaImage {
   const { data, height, width } = PNG.sync.read(Buffer.from(bytes));
   return { data: new Uint8Array(data), height, width };
@@ -47,8 +47,10 @@ export function encodeRgbaPng(options: RgbaPngOptions, image: RgbaImage): Uint8A
   );
 }
 
-// Opaque RGB PNG (colour type 2) bytes; decoding them yields image. Throws RangeError when any
-// pixel's alpha is not 255, because colour type 2 has no alpha channel.
+/**
+ * Opaque RGB PNG (colour type 2) bytes; decoding them yields image. Throws RangeError when any
+ * pixel's alpha is not 255, because colour type 2 has no alpha channel.
+ */
 export function encodeRgbPng(options: RgbaPngOptions, image: RgbaImage): Uint8Array {
   const { data } = image;
   for (let i = 3; i < data.length; i += 4) {

@@ -3,34 +3,38 @@ import type { Point, Rect } from "./types.js";
 
 export type { Point, Rect } from "./types.js";
 
-// An image's pixels, 4 bytes each (red, green, blue, alpha), row by row from the top-left.
+/** An image's pixels, 4 bytes each (red, green, blue, alpha), row by row from the top-left. */
 export interface RgbaImage {
   data: Uint8Array;
   height: number;
   width: number;
 }
 
-// An image of clear pixels.
+/** An image of clear pixels. */
 export function blankImage(width: number, height: number): RgbaImage {
   return { data: new Uint8Array(width * height * 4), height, width };
 }
 
 export interface BlitExtrudedOptions {
-  // The rect of source to copy.
+  /** The rect of source to copy. */
   from: Rect;
-  // Pixels of border added on every side.
+  /** Pixels of border added on every side. */
   extrude: number;
-  // Where the copied rect's top-left lands in target.
+  /** Where the copied rect's top-left lands in target. */
   at: Point;
-  // The whole frame a trimmed rect was cut from, so the border holds what the whole frame's pixels
-  // hold there; defaults to from.
+  /**
+   * The whole frame a trimmed rect was cut from, so the border holds what the whole frame's pixels
+   * hold there; defaults to from.
+   */
   bounds?: Rect;
 }
 
-// Copies the from rect of source to target with its top-left at, and extrude pixels around it on
-// every side as source holds them inside bounds, repeating bounds' edge pixels past its edges, so
-// a frame sampled just past its edge reads its own colour rather than a neighbour's. Throws
-// RangeError before writing when the blit reads outside source or writes outside target.
+/**
+ * Copies the from rect of source to target with its top-left at, and extrude pixels around it on
+ * every side as source holds them inside bounds, repeating bounds' edge pixels past its edges, so
+ * a frame sampled just past its edge reads its own colour rather than a neighbour's. Throws
+ * RangeError before writing when the blit reads outside source or writes outside target.
+ */
 export function blitExtruded(
   options: BlitExtrudedOptions,
   source: RgbaImage,
@@ -49,8 +53,10 @@ export function blitExtruded(
   }
 }
 
-// The smallest rect inside within that holds every pixel of image with any opacity, or
-// undefined when all of within is clear.
+/**
+ * The smallest rect inside within that holds every pixel of image with any opacity, or
+ * undefined when all of within is clear.
+ */
 export function opaqueRect(within: Rect, image: RgbaImage): Rect | undefined {
   let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
   for (let y = within.y; y < within.y + within.height; y++) {

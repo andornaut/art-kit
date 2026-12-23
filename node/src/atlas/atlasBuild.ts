@@ -76,8 +76,10 @@ async function mapBounded<T, R>(
   return results;
 }
 
-// Each distinct source is read and decoded once and shared across pages; page and blit order
-// remain caller supplied.
+/**
+ * Each distinct source is read and decoded once and shared across pages; page and blit order
+ * remain caller supplied.
+ */
 export async function buildAtlasPages<M>(
   dependencies: AtlasBuildDependencies,
   pages: readonly AtlasBuildPage<M>[],

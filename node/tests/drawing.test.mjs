@@ -54,6 +54,30 @@ test("pixel-centred shapes and triangle boundaries remain explicit", () => {
     ["f", null],
   ]);
 });
+test("ell and blob shade the lower right above 0.5 and light the upper left below -0.72", () => {
+  // Radius 8 about (8, 8) gives d = 0.7 * (x + y - 15) / 8, so shade starts at x + y = 21 (d =
+  // 0.525, after 0.4375) and light ends at x + y = 6 (d = -0.7875, before -0.7).
+  for (const method of ["ell", "blob"]) {
+    const g = new Grid({}, 16, 16);
+    g[method](8, 8, 8, 8, "base", "shade", "light");
+    assert.deepEqual(
+      [g.px[3][3], g.px[4][3], g.px[10][10], g.px[11][10]],
+      ["light", "base", "base", "shade"],
+    );
+    g[method](8, 8, 8, 8, "base");
+    assert.ok(g.px.flat().every((c) => c === null || c === "base"));
+  }
+});
+test("cel shades a lower-right rim and lights an upper-left rim sized from the radii", () => {
+  // Radii of 20 give a 0.13 * 40 = 5.2 px shade rim and a 0.06 * 40 = 2.4 px light rim; light
+  // also needs the pixel's normalised diagonal below -0.7.
+  const g = new Grid({}, 40, 40);
+  g.cel(20, 20, 20, 20, "base", "shade", "light");
+  assert.deepEqual([g.px[20][33], g.px[20][34]], ["base", "shade"]);
+  assert.deepEqual([g.px[19][2], g.px[19][3]], ["light", "base"]);
+  // Inside the light rim on both rows: diagonal -0.8 is lit, -0.55 is not.
+  assert.deepEqual([g.px[22][1], g.px[26][2]], ["light", "base"]);
+});
 test("frame extents, reflection and RGBA rendering retain transparent pixels", () => {
   const f = [
     [null, "ff0000"],

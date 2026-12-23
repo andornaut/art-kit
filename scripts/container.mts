@@ -1,12 +1,12 @@
 // Container orchestration for the packaging and provisioning commands.
-// Usage: node scripts/container.mts <command> <arguments...>; the scripts/*.sh wrappers document each command.
+// Usage: node scripts/container.mts <command> <arguments...>; --help describes each command.
 // Host Node only assembles arguments, streams inputs and copies results; every build and download runs in a
 // container as uid 19001, which owns nothing on the host. Host paths are read-only bind mounts readable through
 // their group or world bits. Writable state lives in a per-run named volume at /tmp (copied up from the image's
 // 1777 /tmp), results leave through docker cp as the host user, and the container and volume are removed on exit.
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { randomInt } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -23,6 +23,22 @@ class Failure extends Error {
 // Processes
 
 const children = new Set<ChildProcess>();
+
+/** A spawn error as a one-line failure; a command missing from PATH is named. */
+function spawnFailure(command: string, error: NodeJS.ErrnoException): Failure {
+  return new Failure(
+    error.code === "ENOENT" ? `${command} is not on PATH` : `${command}: ${error.message}`,
+  );
+}
+
+/** The failure of a command that ended by a signal or with a non-zero status, which it keeps. */
+function exitFailure(
+  command: readonly string[],
+  code: number | null,
+  signal: NodeJS.Signals | null,
+): Failure {
+  return new Failure(`${command[0]} ${command[1]} failed: ${signal ?? `exit ${code}`}`, code ?? 1);
+}
 
 interface RunOptions {
   /** Text written to stdin, or a running process whose stdout feeds stdin. */
@@ -51,13 +67,15 @@ function run(options: RunOptions, command: string, args: readonly string[]): Pro
     } else if (options.input) {
       options.input.stdout?.pipe(child.stdin!);
     }
-    child.on("error", reject);
+    child.on("error", (error) => {
+      reject(spawnFailure(command, error));
+    });
     child.on("close", (code, signal) => {
       children.delete(child);
       if (code === 0) {
         resolve(stdout);
       } else {
-        reject(new Failure(`${command} ${args[0]} failed: ${signal ?? `exit ${code}`}`, code ?? 1));
+        reject(exitFailure([command, ...args], code, signal));
       }
     });
   });
@@ -68,18 +86,15 @@ async function pipeline(producer: readonly string[], consumer: readonly string[]
   const source = spawn(producer[0], producer.slice(1), { stdio: ["ignore", "pipe", "inherit"] });
   children.add(source);
   const produced = new Promise<void>((resolve, reject) => {
-    source.on("error", reject);
+    source.on("error", (error) => {
+      reject(spawnFailure(producer[0], error));
+    });
     source.on("close", (code, signal) => {
       children.delete(source);
       if (code === 0) {
         resolve();
       } else {
-        reject(
-          new Failure(
-            `${producer[0]} ${producer[1]} failed: ${signal ?? `exit ${code}`}`,
-            code ?? 1,
-          ),
-        );
+        reject(exitFailure(producer, code, signal));
       }
     });
   });
@@ -101,7 +116,7 @@ function emptyOutput(path: string): string {
   mkdirSync(path, { recursive: true });
   const output = realpathSync(path);
   if (readdirSync(output).length) {
-    throw new Failure("Output directory must be empty");
+    throw new Failure(`Output directory ${path} must be empty`);
   }
   return output;
 }
@@ -240,10 +255,17 @@ function copyOut(container: Container, source: string, destination: string): Pro
   return run({}, "docker", ["cp", `${container.name}:${source}`, destination]);
 }
 
+/** Host directories this run created and has not finished filling; removed if the run ends first. */
+const partialOutputs = new Set<string>();
+
 function cleanup(): void {
   for (const child of children) {
     child.kill("SIGTERM");
   }
+  for (const path of partialOutputs) {
+    rmSync(path, { recursive: true, force: true });
+  }
+  partialOutputs.clear();
   for (const name of [...containers]) {
     remove(name);
   }
@@ -264,6 +286,9 @@ for (const [signal, number] of [
 // Commands
 
 async function pack(dependencyPath: string, outputPath: string): Promise<void> {
+  if (!statSync(dependencyPath, { throwIfNoEntry: false })?.isDirectory()) {
+    throw new Failure(`Dependency directory ${dependencyPath} must be an existing directory`);
+  }
   const dependencies = realpathSync(dependencyPath);
   const output = emptyOutput(outputPath);
   const commit = revision();
@@ -317,46 +342,60 @@ async function provision(outputPath: string): Promise<void> {
       "lib/prebuild.mjs",
       "download",
     ]);
-    mkdirSync(join(output, "node"));
-    await copyOut(container, "/tmp/tools/node_modules", join(output, "node/node_modules"));
+    const node = join(output, "node");
+    mkdirSync(node);
+    partialOutputs.add(node);
+    await copyOut(container, "/tmp/tools/node_modules", join(node, "node_modules"));
+    partialOutputs.delete(node);
   });
   console.log(`Dependencies: ${output}/node/node_modules`);
 }
 
 // Entry point
 
-const USAGE = {
-  pack: "pack <node_modules-directory> <output-directory>",
-  provision: "provision <output-directory>",
-} as const;
+interface Command {
+  /** Takes one string per argument named in usage. */
+  handler: (...args: string[]) => Promise<void>;
+  usage: string;
+  summary: string;
+}
 
-const COMMANDS: Record<keyof typeof USAGE, (...args: string[]) => Promise<void>> = {
-  pack,
-  provision,
+const COMMANDS: Readonly<Record<string, Command>> = {
+  pack: {
+    handler: pack,
+    usage: "Usage: node scripts/container.mts pack <node_modules-directory> <output-directory>",
+    summary: "Build the tarball, SOURCE_COMMIT and SHA256SUMS offline from the committed HEAD.",
+  },
+  provision: {
+    handler: provision,
+    usage: "Usage: node scripts/container.mts provision <output-directory>",
+    summary: "Install the locked Node check dependencies into an empty output directory.",
+  },
 };
+
+function help({ summary, usage }: Command): string {
+  return `${usage}\n  ${summary}`;
+}
 
 const HELP: ReadonlySet<string> = new Set(["--help", "-h"]);
 const [command, ...args] = process.argv.slice(2);
 try {
   if (HELP.has(command) && args.length === 0) {
-    console.log(
-      Object.values(USAGE)
-        .map((usage) => `Usage: container.mts ${usage}`)
-        .join("\n"),
-    );
+    console.log(Object.values(COMMANDS).map(help).join("\n"));
   } else {
     if (!Object.hasOwn(COMMANDS, command)) {
-      throw new Failure(`Usage: container.mts <${Object.keys(USAGE).join("|")}> ...`, 2);
+      throw new Failure(
+        `Usage: node scripts/container.mts <${Object.keys(COMMANDS).join("|")}> ...`,
+        2,
+      );
     }
-    const name = command as keyof typeof USAGE;
-    const handler = COMMANDS[name];
-    const usage = `Usage: container.mts ${USAGE[name]}`;
+    const selected = COMMANDS[command];
     if (args.length === 1 && HELP.has(args[0])) {
-      console.log(usage);
-    } else if (args.length !== handler.length) {
-      throw new Failure(usage, 2);
+      console.log(help(selected));
+    } else if (args.length !== selected.handler.length) {
+      throw new Failure(selected.usage, 2);
     } else {
-      await handler(...args);
+      await selected.handler(...args);
     }
   }
 } catch (error) {

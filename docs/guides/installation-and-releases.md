@@ -3,7 +3,8 @@
 ## Try a released build
 
 Use Node 24.22.2 or newer. Choose a version from [GitHub Releases](https://github.com/andornaut/art-kit/releases)
-and download its tarball, `SOURCE_COMMIT` and `SHA256SUMS` into a scratch directory. Replace the
+and download its tarball, `SOURCE_COMMIT` and `SHA256SUMS` into an empty scratch directory, for
+example with `gh release download "v<version>" --repo andornaut/art-kit`. Replace the
 example version below with the selected version. The commands read the commit of its release tag
 from the repository with `git ls-remote`.
 
@@ -22,7 +23,7 @@ and commit its lockfile. Install the [optional peers](../reference/package.md#ru
 
 ## Released dependency
 
-Use the [release asset URL and checksum](../reference/package.md#release-asset) to pin the version
+Use the [release asset URL](../reference/package.md#release-asset) to pin the version
 and its exact peers in the consumer project. Before changing the pin, read the upgrade notes for each
 version in between in the [GitHub release notes](https://github.com/andornaut/art-kit/releases).
 
@@ -31,9 +32,10 @@ version in between in the [GitHub release notes](https://github.com/andornaut/ar
 Run these steps from a checkout whose `origin` is the GitHub repository. Release tags are annotated
 and never move.
 
-1. Choose the semantic version. In the release commit, set `version` in `node/package.json` and
-   both root `version` fields in `node/package-lock.json`, together with the changes, docs and work
-   records it ships.
+1. Choose the semantic version. In the release commit, set `version` in `node/package.json`, both
+   root `version` fields in `node/package-lock.json` and the example `version=` in
+   [README.md](../../README.md) and in [Try a released build](#try-a-released-build), together
+   with the changes, docs and work records it ships.
 2. Fast-forward `main` to the release commit and push it. Record its SHA as `sha`.
 3. Wait until every required CI workflow has passed on that exact commit, using
    `gh run list --branch main --commit "$sha"`. Fix forward and start again on any failure.

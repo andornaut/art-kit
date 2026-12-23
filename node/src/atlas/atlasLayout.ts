@@ -80,8 +80,10 @@ function packShelves<T>(
   return { pages, width };
 }
 
-// Each item stays on one page; failed attempts leave the shelf unchanged. Padding separates
-// neighbouring cells and shelves, never page edges.
+/**
+ * Each item stays on one page; failed attempts leave the shelf unchanged. Padding separates
+ * neighbouring cells and shelves, never page edges.
+ */
 export function packAtlas<T>(
   policy: AtlasPolicy<T>,
   items: readonly AtlasItem<T>[],

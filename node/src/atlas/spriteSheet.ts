@@ -11,24 +11,26 @@ import { composeSheet, frameToRgba, type Tag } from "../raster/frames.js";
 import type { Frame } from "../raster/grid.js";
 import type { RgbaImage } from "../raster/rgbaImage.js";
 
-// Nine-slice margins in pixels from each frame edge.
+/** Nine-slice margins in pixels from each frame edge. */
 export type Margins = readonly [left: number, top: number, right: number, bottom: number];
 
 export interface SpriteSheetOptions {
-  // Names the frames `<key> <index>.aseprite` (`<key>.aseprite` for a single frame) and the slice.
+  /**
+   * Names the frames `<key> <index>.aseprite` (`<key>.aseprite` for a single frame) and the slice.
+   */
   key: string;
-  // The sheet file name written as meta.image.
+  /** The sheet file name written as meta.image. */
   image: string;
-  // Frames per row; one row of every frame when omitted.
+  /** Frames per row; one row of every frame when omitted. */
   columns?: number;
-  // Writes meta.slices with one slice named key over frame 0, centred inside the margins.
+  /** Writes meta.slices with one slice named key over frame 0, centred inside the margins. */
   margins?: Margins;
 }
 
 export interface SpriteSheet {
-  // The sheet as PNG bytes.
+  /** The sheet as PNG bytes. */
   sheet: Uint8Array;
-  // The json-hash data.
+  /** The json-hash data. */
   data: string;
 }
 
@@ -151,11 +153,11 @@ function json(
   return `${text}\n }\n}\n`;
 }
 
-// ---------- public interface ----------
-
-// The sheet PNG and its json-hash data. Frames are laid out left to right in tag order, wrapping
-// after columns; every pixel is opaque or clear. Durations are stored as Aseprite stores them:
-// truncated to whole milliseconds within 1..65535, so 1001 becomes 1000.
+/**
+ * The sheet PNG and its json-hash data. Frames are laid out left to right in tag order, wrapping
+ * after columns; every pixel is opaque or clear. Durations are stored as Aseprite stores them:
+ * truncated to whole milliseconds within 1..65535, so 1001 becomes 1000.
+ */
 export function spriteSheet(options: SpriteSheetOptions, tags: readonly Tag[]): SpriteSheet {
   const { columns, margins } = options;
   if (columns !== undefined) {
@@ -173,8 +175,10 @@ export function spriteSheet(options: SpriteSheetOptions, tags: readonly Tag[]): 
   return { data: json(options, across, layout, image), sheet: encodeRgbaPng(PNG_OPTIONS, image) };
 }
 
-// Writes spriteSheet's PNG to sheet and its data to data, creating their directories. meta.image is
-// the sheet's file name.
+/**
+ * Writes spriteSheet's PNG to sheet and its data to data, creating their directories. meta.image is
+ * the sheet's file name.
+ */
 export async function writeSpriteSheet(
   paths: { sheet: string; data: string },
   options: Omit<SpriteSheetOptions, "image">,

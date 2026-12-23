@@ -82,6 +82,125 @@ function quote(name: string, singleQuotes: boolean, value: string) {
   }
   return `"${text.replaceAll('"', "&quot;")}"`;
 }
+// options.kernings checked and copied: scalar pairs of packed glyphs, each pair at most once.
+function checkedKernings(
+  glyphs: ReadonlyMap<string, BitmapGlyph>,
+  supplied: readonly GlyphKerning[],
+): GlyphKerning[] {
+  const pairs = new Set<string>();
+  return supplied.map((k) => {
+    const first = scalar(k.first),
+      second = scalar(k.second);
+    if (!glyphs.has(String.fromCodePoint(first)) || !glyphs.has(String.fromCodePoint(second))) {
+      throw new RangeError("Kerning pair must belong to supplied glyphs");
+    }
+    const pair = `${first},${second}`;
+    if (pairs.has(pair)) {
+      throw new RangeError(`Kerning pair (${first}, ${second}) must be unique`);
+    }
+    pairs.add(pair);
+    return { amount: integer("Kerning amount", SAFE_MIN, SAFE_MAX, k.amount), first, second };
+  });
+}
+
+// The BMFont XML text. info, face and page are already attribute text; emptyKernings writes a
+// kernings element even when there are no pairs.
+function bmfontXml(
+  {
+    common,
+    emptyKernings,
+    face,
+    info,
+    page,
+  }: { common: string; emptyKernings: boolean; face: string; info: string; page: string },
+  glyphs: ReadonlyMap<string, BitmapGlyph>,
+  kernings: readonly GlyphKerning[],
+): string {
+  const lines = [
+    '<?xml version="1.0"?>',
+    "<font>",
+    `  <info face=${face} ${info}/>`,
+    `  <common ${common} pages="1" packed="0"/>`,
+    `  <pages><page id="0" file=${page}/></pages>`,
+    `  <chars count="${glyphs.size}">`,
+  ];
+  for (const g of glyphs.values()) {
+    lines.push(
+      `    <char ${Object.entries(g)
+        .map(([k, v]) => `${k}="${v}"`)
+        .join(" ")} page="0" chnl="15"/>`,
+    );
+  }
+  lines.push("  </chars>");
+  if (emptyKernings || kernings.length) {
+    lines.push(`  <kernings count="${kernings.length}">`);
+    for (const k of kernings) {
+      lines.push(`    <kerning first="${k.first}" second="${k.second}" amount="${k.amount}"/>`);
+    }
+    lines.push("  </kernings>");
+  }
+  lines.push("</font>", "");
+  return lines.join("\n");
+}
+
+const ATLAS_LIMIT = 16384;
+
+// Each supplied glyph's atlas rect and checked metrics in insertion order on shelves of width,
+// inset by padding and separated by spacing (a row wraps when a glyph plus its trailing spacing
+// overflows), and the bottom of the last shelf.
+function placedGlyphs(
+  { padding, spacing, width }: { padding: number; spacing: number; width: number },
+  supplied: ReadonlyMap<string, SuppliedBitmapGlyph>,
+): { bottom: number; glyphs: Map<string, BitmapGlyph> } {
+  const glyphs = new Map<string, BitmapGlyph>();
+  let x = padding,
+    y = padding,
+    rowHeight = 0;
+  for (const [char, source] of supplied) {
+    if ([...char].length !== 1) {
+      throw new RangeError("Glyph key must be one Unicode scalar");
+    }
+    const id = scalar(char.codePointAt(0)!);
+    const { image } = source;
+    const w = image ? integer("Glyph width", 1, 16384, image.width) : 0;
+    const h = image ? integer("Glyph height", 1, 16384, image.height) : 0;
+    if (image && (!(image.data instanceof Uint8Array) || image.data.length !== w * h * 4)) {
+      throw new RangeError("Glyph data must be a Uint8Array of width * height * 4 bytes");
+    }
+    if (image) {
+      if (w + 2 * padding > width) {
+        throw new RangeError(`Glyph ${char} must fit the atlas width`);
+      }
+      if (x + w + spacing > width) {
+        x = padding;
+        y += rowHeight + spacing;
+        rowHeight = 0;
+      }
+      if (y + h + padding > ATLAS_LIMIT) {
+        throw new RangeError(`Atlas height must be at most ${ATLAS_LIMIT}`);
+      }
+    }
+    // Field order is the BMFont char attribute order.
+    /* eslint-disable sort-keys */
+    glyphs.set(char, {
+      id,
+      x: image ? x : 0,
+      y: image ? y : 0,
+      width: w,
+      height: h,
+      xoffset: integer("xoffset", SAFE_MIN, SAFE_MAX, source.xoffset),
+      yoffset: integer("yoffset", SAFE_MIN, SAFE_MAX, source.yoffset),
+      xadvance: integer("xadvance", SAFE_MIN, SAFE_MAX, source.xadvance),
+    });
+    /* eslint-enable sort-keys */
+    if (image) {
+      x += w + spacing;
+      rowHeight = Math.max(rowHeight, h);
+    }
+  }
+  return { bottom: y + rowHeight, glyphs };
+}
+
 /**
  * Packs caller-owned glyph pixels and integer metrics without rasterization or blending, in the
  * explicit `layout` ("padded" when omitted).
@@ -106,7 +225,6 @@ export function buildBitmapFontFromGlyphs(
     throw new RangeError("antialias must be a boolean for the packed layout");
   }
   const width = integer("Atlas width", 1, 16384, options.atlasWidth);
-  const limit = 16384;
   const padding = packed
     ? 0
     : integer("Padding", 0, 16384, (options as PaddedGlyphAtlasOptions).padding ?? 1);
@@ -115,77 +233,20 @@ export function buildBitmapFontFromGlyphs(
   const lineHeight = integer("Line height", 1, 16384, options.lineHeight);
   const face = quote("Face", packed, options.face),
     page = quote("Key", packed, `${options.key}.png`);
-  const glyphs = new Map<string, BitmapGlyph>();
-  // Packed starts at the origin and wraps when the glyph plus its trailing spacing pixel overflows.
-  const spacing = packed ? 1 : padding;
-  let x = padding,
-    y = padding,
-    rowHeight = 0;
-  for (const [char, source] of supplied) {
-    if ([...char].length !== 1) {
-      throw new RangeError("Glyph key must be one Unicode scalar");
-    }
-    const id = scalar(char.codePointAt(0)!);
-    const { image } = source;
-    const w = image ? integer("Glyph width", 1, 16384, image.width) : 0;
-    const h = image ? integer("Glyph height", 1, 16384, image.height) : 0;
-    if (image && (!(image.data instanceof Uint8Array) || image.data.length !== w * h * 4)) {
-      throw new RangeError("Glyph data must be a Uint8Array of width * height * 4 bytes");
-    }
-    if (image) {
-      if (w + 2 * padding > width) {
-        throw new RangeError(`Glyph ${char} must fit the atlas width`);
-      }
-      if (x + w + spacing > width) {
-        x = padding;
-        y += rowHeight + spacing;
-        rowHeight = 0;
-      }
-      if (y + h + padding > limit) {
-        throw new RangeError(`Atlas height must be at most ${limit}`);
-      }
-    }
-    // Field order is the BMFont char attribute order.
-    /* eslint-disable sort-keys */
-    glyphs.set(char, {
-      id,
-      x: image ? x : 0,
-      y: image ? y : 0,
-      width: w,
-      height: h,
-      xoffset: integer("xoffset", SAFE_MIN, SAFE_MAX, source.xoffset),
-      yoffset: integer("yoffset", SAFE_MIN, SAFE_MAX, source.yoffset),
-      xadvance: integer("xadvance", SAFE_MIN, SAFE_MAX, source.xadvance),
-    });
-    /* eslint-enable sort-keys */
-    if (image) {
-      x += w + spacing;
-      rowHeight = Math.max(rowHeight, h);
-    }
-  }
-  let height = Math.max(1, y + rowHeight + padding);
+  const { bottom, glyphs } = placedGlyphs(
+    { padding, spacing: packed ? 1 : padding, width },
+    supplied,
+  );
+  let height = Math.max(1, bottom + padding);
   if (packed) {
-    for (height = 1; height < y + rowHeight + 1;) {
+    for (height = 1; height < bottom + 1;) {
       height *= 2;
     }
   }
-  if (height > limit) {
-    throw new RangeError(`Atlas height must be at most ${limit}`);
+  if (height > ATLAS_LIMIT) {
+    throw new RangeError(`Atlas height must be at most ${ATLAS_LIMIT}`);
   }
-  const pairs = new Set<string>();
-  const kernings = (options.kernings ?? []).map((k) => {
-    const first = scalar(k.first),
-      second = scalar(k.second);
-    if (!glyphs.has(String.fromCodePoint(first)) || !glyphs.has(String.fromCodePoint(second))) {
-      throw new RangeError("Kerning pair must belong to supplied glyphs");
-    }
-    const pair = `${first},${second}`;
-    if (pairs.has(pair)) {
-      throw new RangeError(`Kerning pair (${first}, ${second}) must be unique`);
-    }
-    pairs.add(pair);
-    return { amount: integer("Kerning amount", SAFE_MIN, SAFE_MAX, k.amount), first, second };
-  });
+  const kernings = checkedKernings(glyphs, options.kernings ?? []);
   const image = blankImage(width, height);
   for (const [char, source] of supplied) {
     if (!source.image) {
@@ -202,31 +263,18 @@ export function buildBitmapFontFromGlyphs(
   const info = packed
     ? `charset="" unicode="1" stretchH="100" smooth="${aa}" aa="${aa}" padding="0,0,0,0" spacing="1,1"`
     : 'unicode="1"';
-  const lines = [
-    '<?xml version="1.0"?>',
-    "<font>",
-    `  <info face=${face} size="${size}" bold="0" italic="0" ${info}/>`,
-    `  <common lineHeight="${lineHeight}" base="${base}" scaleW="${width}" scaleH="${height}" pages="1" packed="0"/>`,
-    `  <pages><page id="0" file=${page}/></pages>`,
-    `  <chars count="${glyphs.size}">`,
-  ];
-  for (const g of glyphs.values()) {
-    lines.push(
-      `    <char ${Object.entries(g)
-        .map(([k, v]) => `${k}="${v}"`)
-        .join(" ")} page="0" chnl="15"/>`,
-    );
-  }
-  lines.push("  </chars>");
-  // Packed omits an empty kernings element.
-  if (!packed || kernings.length) {
-    lines.push(`  <kernings count="${kernings.length}">`);
-    for (const k of kernings) {
-      lines.push(`    <kerning first="${k.first}" second="${k.second}" amount="${k.amount}"/>`);
-    }
-    lines.push("  </kernings>");
-  }
-  lines.push("</font>", "");
+  const xml = bmfontXml(
+    {
+      common: `lineHeight="${lineHeight}" base="${base}" scaleW="${width}" scaleH="${height}"`,
+      // Packed omits an empty kernings element.
+      emptyKernings: !packed,
+      face,
+      info: `size="${size}" bold="0" italic="0" ${info}`,
+      page,
+    },
+    glyphs,
+    kernings,
+  );
   return {
     image,
     metadata: {
@@ -239,6 +287,6 @@ export function buildBitmapFontFromGlyphs(
       size,
       ...(packed ? { antialias: Boolean(aa) } : {}),
     },
-    xml: lines.join("\n"),
+    xml,
   };
 }
