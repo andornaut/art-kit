@@ -5,9 +5,9 @@
 - `images` names the stock images: Node at the version in the repository's `.nvmrc` and a pinned ShellCheck.
 - `admit`, a copy of the games' script, refuses a container start with exit status 75 unless the one-minute load is below twice the CPU count (`nproc`).
 - `node ACTION` installs `node/package-lock.json` with `npm ci` and runs the Node phases through `check-node.mts` in one container.
-- `markdown` installs this directory's locked Markdown tools and lints.
+- `format` installs the root `package-lock.json` and runs the Prettier check and Markdown lint.
 
-The lockfile installs `markdownlint-cli2@0.24.2` with patched versions of
+The root lockfile installs `markdownlint-cli2@0.24.2` with patched versions of
 [re2js](https://github.com/advisories/GHSA-gg6h-894w-4m9c) (`2.9.1`) and
 [KaTeX](https://github.com/advisories/GHSA-238p-pmpm-9mq7) (`0.19.1`).
 The manifest's override is scoped to `markdownlint-cli2@0.24.2`.

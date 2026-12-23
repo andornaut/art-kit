@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+mkdir -p /scratch/format
+cp package.json package-lock.json /scratch/format/
+npm ci --prefix /scratch/format --ignore-scripts --no-audit --no-fund --maxsockets=1 >&2
+/scratch/format/node_modules/.bin/prettier --check .
+exec /scratch/format/node_modules/.bin/markdownlint-cli2

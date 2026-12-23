@@ -1,4 +1,4 @@
-# art-kit
+# Art Kit
 
 [![Test](https://github.com/andornaut/art-kit/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/andornaut/art-kit/actions/workflows/test.yml)
 [![Latest release](https://img.shields.io/github/v/release/andornaut/art-kit)](https://github.com/andornaut/art-kit/releases/latest)
@@ -18,12 +18,17 @@ npm install "https://github.com/andornaut/art-kit/releases/download/v$version/ar
 node --input-type=module -e 'import { Grid } from "@andornaut/art-kit/build/grid"; console.log(typeof Grid)'
 ```
 
-The smoke check prints `function`. See the [installation guide](docs/guides/installation-and-releases.md)
-for verifying release checksums and pinning the dependency, and the
-[release notes](https://github.com/andornaut/art-kit/releases) for upgrading.
+The smoke check prints `function`. See [using Art Kit](docs/guides/using-art-kit.md) for
+checking a download, pinning the dependency and the optional peers.
 
 ## Documentation
 
 - [Documentation index](docs/README.md)
-- [Asset declarations, selective rebuilds, and validation](docs/reference/build-runner.md#committed-art-validation)
+- [Asset declarations, selective rebuilds and validation](docs/reference/build-runner.md#committed-art-validation)
 - [API reference](docs/reference/api-reference.md)
+- [Development and releases](docs/guides/development.md)
+- [Release notes](https://github.com/andornaut/art-kit/releases)
+
+## Licence
+
+[MIT](LICENSE) covers helper code. Consuming games retain their own art, font and content licences.

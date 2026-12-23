@@ -1,8 +1,5 @@
 .claude/
-.worktrees/
 node_modules/
-dist/
+package-lock.json
 # Fixtures are compared byte for byte.
 node/tests/fixtures/
-# npm writes the lockfiles.
-package-lock.json

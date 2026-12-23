@@ -10,5 +10,5 @@ pass true, name the other state with a positive word, such as `aliased` or `unhi
 enum; avoid no, disable, skip and without prefixes and double negatives. Required Booleans,
 computed state and external schemas are exempt.
 
-Reference: [Boundaries](../reference/api-reference.md#boundaries), [Runtime and checks](../guides/development-checks.md#runtime-and-checks), [Version and licence](../reference/package.md#version-and-licence), [Released dependency](../guides/installation-and-releases.md#released-dependency), [API entry points](../reference/api-entry-points.md),
+Reference: [Boundaries](../reference/api-reference.md#boundaries), [Runtime and checks](../guides/development.md#runtime-and-checks), [Version and licence](../reference/package.md#version-and-licence), [Released dependency](../guides/using-art-kit.md#released-dependency), [API entry points](../reference/api-entry-points.md),
 [container tooling](../../tests/container/README.md).

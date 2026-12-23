@@ -1,7 +1,17 @@
+node_modules/
+dist/
+
+# Local evidence and release output. Committed project skills live in
+# .agents/skills, linked from .claude/skills.
 /.agents/*
 !/.agents/skills/
 /.claude/*
 !/.claude/skills
-dist/
+
+# AI agent instructions, local only.
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+
+# Role worktrees, local only.
 .worktrees/
-node_modules

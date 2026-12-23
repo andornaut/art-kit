@@ -48,10 +48,10 @@ if [[ ${action} == build ]]; then
 fi
 if [[ ${action} == check || ${action} == lint ]]; then
     "${admit}"
-    STOCK_NETWORK=bridge stock_run "${NODE_IMAGE}" -- sh tests/container/markdown
+    STOCK_NETWORK=bridge stock_run "${NODE_IMAGE}" -- sh tests/container/format
     "${admit}"
     stock_readonly "${SHELLCHECK_IMAGE}" /bin/shellcheck -x -P SCRIPTDIR \
         tests/container/stock tests/container/check-stock tests/container/node \
-        tests/container/markdown tests/container/admit
+        tests/container/format tests/container/admit
 fi
 stock_finish

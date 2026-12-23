@@ -62,7 +62,6 @@ if (mode === "lint") {
       { cwd: root, stdio: "inherit" },
     );
   };
-  tool("prettier/bin/prettier.cjs", ["--check", "."]);
   tool("eslint/bin/eslint.js", ["--max-warnings", "0", "."]);
   execFileSync(
     process.execPath,

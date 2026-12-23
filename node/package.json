@@ -122,7 +122,6 @@
     "eslint-plugin-sort-destructure-keys": "3.0.0",
     "globals": "17.15.0",
     "harfbuzzjs": "1.6.4",
-    "prettier": "3.10.2",
     "skia-canvas": "4.0.2",
     "typescript": "6.0.3",
     "typescript-eslint": "8.75.0",
