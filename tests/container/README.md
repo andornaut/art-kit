@@ -7,7 +7,7 @@
 - `node ACTION` installs `node/package-lock.json` with `npm ci` and runs the Node phases through `check-node.mts` in one container.
 - `format` installs the root `package-lock.json` and runs the Prettier check and Markdown lint.
 
-The root lockfile installs `markdownlint-cli2@0.24.2` with patched versions of
+The root lockfile installs `markdownlint-cli2@0.25.0` with patched versions of
 [re2js](https://github.com/advisories/GHSA-gg6h-894w-4m9c) (`2.9.1`) and
 [KaTeX](https://github.com/advisories/GHSA-238p-pmpm-9mq7) (`0.19.1`).
-The manifest's override is scoped to `markdownlint-cli2@0.24.2`.
+The manifest's override is scoped to `markdownlint-cli2@0.25.0`.
