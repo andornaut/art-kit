@@ -1,4 +1,4 @@
-import { checkBlit } from "./checks.js";
+import { checkBlit, checkImage, checkInside, checkRect, checkSize } from "./checks.js";
 import type { Point, Rect } from "./types.js";
 
 export type { Point, Rect } from "./types.js";
@@ -12,6 +12,8 @@ export interface RgbaImage {
 
 /** An image of clear pixels. */
 export function blankImage(width: number, height: number): RgbaImage {
+  checkSize(width, "Width");
+  checkSize(height, "Height");
   return { data: new Uint8Array(width * height * 4), height, width };
 }
 
@@ -58,6 +60,9 @@ export function blitExtruded(
  * undefined when all of within is clear.
  */
 export function opaqueRect(within: Rect, image: RgbaImage): Rect | undefined {
+  checkImage(image);
+  checkRect(within);
+  checkInside(within, image);
   let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
   for (let y = within.y; y < within.y + within.height; y++) {
     for (let x = within.x; x < within.x + within.width; x++) {

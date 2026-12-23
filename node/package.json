@@ -1,6 +1,7 @@
 {
   "name": "@andornaut/art-kit",
-  "version": "1.0.1",
+  "version": "1.1.0",
+  "description": "TypeScript tools for generating pixel art, fonts, sprite sheets and atlases.",
   "type": "module",
   "license": "MIT",
   "engines": {
@@ -126,5 +127,11 @@
     "typescript": "6.0.3",
     "typescript-eslint": "8.75.0",
     "wawoff2": "2.0.1"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/andornaut/art-kit.git",
+    "directory": "node"
+  },
+  "homepage": "https://github.com/andornaut/art-kit#readme"
 }

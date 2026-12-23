@@ -56,7 +56,7 @@ export async function readReceipt(root: string, manifest: string): Promise<Recei
   try {
     data = JSON.parse(text);
   } catch (error) {
-    throw new ArtValidationError("Invalid art validation manifest", { cause: error });
+    throw new ArtValidationError(`Invalid art validation manifest: ${manifest}`, { cause: error });
   }
   if (
     !data ||
@@ -69,7 +69,7 @@ export async function readReceipt(root: string, manifest: string): Promise<Recei
     !("outputs" in data) ||
     !("sets" in data)
   ) {
-    throw new ArtValidationError("Invalid art validation manifest");
+    throw new ArtValidationError(`Invalid art validation manifest: ${manifest}`);
   }
   return {
     contract: data.contract,

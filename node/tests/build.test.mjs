@@ -249,7 +249,7 @@ const commands = [
     argv: ["a", "--check"],
     status: 2,
     ran: [],
-    errors: ["unknown option --check", "USAGE"],
+    errors: ["--check must be the first argument", "USAGE"],
   },
   {
     name: "--check without paths is a usage error",
@@ -292,8 +292,11 @@ for (const {
     };
     assert.equal(await buildCommand(options, argv), status);
     assert.deepEqual(ran, expected);
-    // A failing build also prints the cause's stack before its summary line.
-    assert.deepEqual(failing ? errors.slice(-1) : errors, expectedErrors);
+    if (failing) {
+      // A failing in-process build prints the cause's stack before its summary line.
+      assert.match(errors.shift(), /^Error: b broke\n\s+at /);
+    }
+    assert.deepEqual(errors, expectedErrors);
   });
 }
 
@@ -505,14 +508,19 @@ for (const { args, error, name, set } of spawns) {
   });
 }
 
-test("a nodeBuild failure exits 1 naming the set", async (t) => {
-  const dir = await moduleDir(t, []);
-  await writeFile(join(dir, "broken.ts"), "process.exitCode = 1;\n");
-  const sets = { broken: { build: nodeBuild({ directory: dir }, "broken") } };
-  const { errors, status } = await command({ sets });
-  assert.equal(status, 1);
-  assert.equal(errors.at(-1), "broken build failed: exit 1");
-});
+for (const [failure, source] of [
+  ["exit 1", "process.exitCode = 1;"],
+  ["signal SIGTERM", "process.kill(process.pid, 'SIGTERM');"],
+]) {
+  test(`a nodeBuild ${failure} exits 1 naming the set, without a stack`, async (t) => {
+    const dir = await moduleDir(t, []);
+    await writeFile(join(dir, "broken.ts"), `${source}\n`);
+    const sets = { broken: { build: nodeBuild({ directory: dir }, "broken") } };
+    const { errors, status } = await command({ sets });
+    assert.equal(status, 1);
+    assert.deepEqual(errors, [`broken build failed: ${failure}`]);
+  });
+}
 
 test("outputs check fails on files no set output or static entry claims", async (t) => {
   const dir = await scratch(t);

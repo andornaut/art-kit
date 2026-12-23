@@ -164,7 +164,7 @@ export async function subsetWoff2(options: SubsetOptions, font: Uint8Array): Pro
   const wanted = new Set<number>();
   for (const text of options.strings) {
     if (typeof text !== "string") {
-      throw new TypeError("Subset strings must be strings");
+      throw new RangeError("Subset strings must be strings");
     }
     for (const char of text) {
       const codePoint = char.codePointAt(0)!;

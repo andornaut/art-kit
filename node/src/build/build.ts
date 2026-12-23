@@ -80,6 +80,10 @@ class BuildError extends Error {
   }
 }
 
+// A nodeBuild process exited nonzero or on a signal. Its stack names only the runner, so the
+// command prints the message alone.
+class ProcessFailure extends Error {}
+
 const pathCount = (count: number): string => `${count} path${count === 1 ? "" : "s"}`;
 
 /** The rebuild changed files under the check paths or left unclaimed files. */
@@ -157,10 +161,10 @@ export function nodeBuild({ directory }: ModuleDirectory, set: string): () => vo
       throw result.error;
     }
     if (result.signal !== null) {
-      throw new Error(`signal ${result.signal}`);
+      throw new ProcessFailure(`signal ${result.signal}`);
     }
     if (result.status !== 0) {
-      throw new Error(`exit ${result.status}`);
+      throw new ProcessFailure(`exit ${result.status}`);
     }
   };
 }
@@ -269,7 +273,9 @@ export async function buildCommand(
     }
     const option = named.find((arg) => arg.startsWith("-"));
     if (option !== undefined) {
-      throw new UsageError(`unknown option ${option}`);
+      throw new UsageError(
+        option === "--check" ? "--check must be the first argument" : `unknown option ${option}`,
+      );
     }
     if (checking && !check) {
       throw new UsageError("--check needs check paths");
@@ -292,8 +298,9 @@ export async function buildCommand(
       return 1;
     }
     if (caught instanceof BuildError) {
-      if (caught.cause instanceof Error && caught.cause.stack) {
-        error(caught.cause.stack);
+      const { cause } = caught;
+      if (cause instanceof Error && !(cause instanceof ProcessFailure) && cause.stack) {
+        error(cause.stack);
       }
       error(caught.message);
       return 1;

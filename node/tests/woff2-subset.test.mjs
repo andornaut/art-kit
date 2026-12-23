@@ -76,7 +76,10 @@ test("Subset WOFF2 names every unmapped character and ignores controls", async (
       error instanceof RangeError &&
       error.message === 'Body must have a glyph for U+65E5 "日", U+672C "本", U+1F642 "🙂"',
   );
-  await assert.rejects(subsetWoff2({ strings: [42] }, input), TypeError);
+  await assert.rejects(subsetWoff2({ strings: [42] }, input), {
+    name: "RangeError",
+    message: "Subset strings must be strings",
+  });
   await assert.rejects(subsetWoff2({ strings: ["a"] }, input.subarray(0, 12)), RangeError);
   const ok = await subsetWoff2({ strings: ["ok\t\n"] }, input);
   assert.deepEqual(

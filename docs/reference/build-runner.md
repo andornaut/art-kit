@@ -23,14 +23,14 @@ without running the self-checks. The default help lists `[SET...]`, adds `[--che
 `check` is configured and adds the four receipt commands when both `check` and `validation` are
 configured. With other arguments either help flag exits 2.
 
-`--check` must be the first argument and requires a configured `check`. Usage errors print the error and any supplied `usage` text through `error`, which defaults to stderr.
+`--check` must be the first argument and requires a configured `check`; after a set name it reports `--check must be the first argument` (exit 2). Usage errors print the error and any supplied `usage` text through `error`, which defaults to stderr.
 
 `--validate`, `--plan`, `--regenerate` and `--regenerate-all` each require both `validation` and
 `check`. Without `validation` the flag is an unknown option (exit 2); with `validation` but no
 `check`, the command reports `validation needs check paths` and exits 1. Pass the flag on its
 own, without set names (exit 2 otherwise). Expected validation failures, such as stale evidence
 or an invalid declaration, print their message and exit 1. A failed producer exits 1 after its
-stack and message, as in a build. Unexpected errors, including an
+stack and message, as in a build; a `nodeBuild` exit or signal failure prints only its message. Unexpected errors, including an
 [incomplete rollback](#interrupted-regeneration), propagate with their stack.
 
 ### Check modes
@@ -124,7 +124,8 @@ Keep `--check` for a deliberate deterministic rebuild of selected sets or the wh
 #### Interrupted regeneration
 
 `--regenerate` and `--regenerate-all` hold the directory `<manifest>.lock` beside the receipt
-for the whole run, so a second run fails with `Art regeneration already holds <manifest>.lock`.
+for the whole run, so a second run fails with `Art regeneration already holds <manifest>.lock`
+and a pointer to this section.
 The new receipt is written in a `.art-validation-*` directory beside the receipt and renamed into
 place.
 Before a producer replaces an output, the command moves the existing file into a

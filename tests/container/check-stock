@@ -18,7 +18,6 @@ if [[ ${action} == build ]]; then refuse_tracked_dist; fi
 source "${checkout}/tests/container/images"
 # shellcheck source=tests/container/stock
 source "${checkout}/tests/container/stock"
-export CHECK_MEMORY=4g
 stock_begin "${checkout}"
 if [[ ${action} == build ]]; then export STOCK_OUTPUT_DIR=${scratch}/outputs; fi
 sh "${checkout}/tests/container/admit"

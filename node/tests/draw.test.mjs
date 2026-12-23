@@ -153,6 +153,44 @@ test("stroke operations reject nonfinite widths before writing any pixels", () =
   assert.deepEqual(image.data, original);
 });
 
+test("point, line and polygon reject nonfinite coordinates before writing any pixels", () => {
+  const image = background(3, 3);
+  const original = image.data.slice();
+  const fill = [1, 2, 3, 4];
+  const points = (bad) => [{ x: 0, y: 0 }, bad, { x: 1, y: 2 }];
+  const finite = { name: "RangeError", message: "Points must be finite" };
+  assert.throws(() => point(fill, points({ x: Infinity, y: 1 }), image), finite);
+  assert.throws(() => line({ fill }, points({ x: NaN, y: 2 }), image), finite);
+  assert.throws(() => line({ fill, width: 3 }, points({ x: 1, y: -Infinity }), image), finite);
+  assert.throws(() => polygon({ fill }, points({ x: 1, y: Infinity }), image), finite);
+  assert.throws(
+    () => polygon({ outline: fill, width: 2 }, points({ x: NaN, y: 1 }), image),
+    finite,
+  );
+  assert.deepEqual(image.data, original);
+});
+
+test("arc rejects nonfinite angles before writing any pixels", () => {
+  const image = background(3, 3);
+  const original = image.data.slice();
+  const bounds = { x0: 0, x1: 2, y0: 0, y1: 2 };
+  const finite = { name: "RangeError", message: "Angles must be finite" };
+  for (const [start, end] of [
+    [NaN, 90],
+    [0, Infinity],
+  ]) {
+    assert.throws(() => arc({ fill: [1, 2, 3, 4] }, bounds, start, end, image), finite);
+  }
+  assert.deepEqual(image.data, original);
+});
+
+test("a polygon of one vertex throws RangeError", () => {
+  assert.throws(() => polygon({ fill: [1, 2, 3, 4] }, [{ x: 0, y: 0 }], background(3, 3)), {
+    name: "RangeError",
+    message: "Coordinate list must contain at least 2 coordinates",
+  });
+});
+
 test("draw exports one function per operation", async () => {
   const draw = await import("@andornaut/art-kit/build/draw");
   assert.deepEqual(Object.keys(draw).sort(), [

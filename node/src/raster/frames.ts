@@ -1,5 +1,12 @@
 // Pixel frames rendered to images, and frames or images laid out as sheets.
-import { checkColour, checkImage, checkPositive, checkRect, checkSize } from "./checks.js";
+import {
+  checkColour,
+  checkImage,
+  checkInside,
+  checkPositive,
+  checkRect,
+  checkSize,
+} from "./checks.js";
 import { hex, rgb } from "./colour.js";
 import type { Frame } from "./grid.js";
 import { crop, fill, filledImage, paste } from "./pixels.js";
@@ -75,9 +82,7 @@ export function rgbaToFrame({ rect }: RgbaToFrameOptions, source: RgbaImage): Fr
   checkRect(r);
   checkPositive(r.width, "Frame width");
   checkPositive(r.height, "Frame height");
-  if (r.x < 0 || r.y < 0 || r.x + r.width > source.width || r.y + r.height > source.height) {
-    throw new RangeError("Rect must lie inside the image");
-  }
+  checkInside(r, source);
   return Array.from({ length: r.height }, (_, dy) =>
     Array.from({ length: r.width }, (__, dx) => {
       const x = r.x + dx,

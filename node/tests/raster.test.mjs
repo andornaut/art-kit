@@ -5,6 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 
 import * as raster from "@andornaut/art-kit/build/raster";
+import { blankImage, blitExtruded, opaqueRect } from "@andornaut/art-kit/build/rgbaImage";
 
 const fixtures = process.env.ART_KIT_TEST_FIXTURES;
 assert.ok(fixtures, "Required fixture directory");
@@ -403,6 +404,61 @@ test("invalid geometry and plane sizes throw RangeError", () => {
     assert.throws(call, RangeError);
   }
   raster.fill({ rect: { x: 0, y: 0, width: 2, height: 2 }, mask: plane }, [0, 0, 0, 0], image);
+});
+
+test("blankImage, opaqueRect and blitExtruded reject malformed geometry", () => {
+  const error = (message) => ({ name: "RangeError", message });
+  const size = (name) => error(`${name} must be a nonnegative safe integer`);
+  assert.throws(() => blankImage(2.5, 2), size("Width"));
+  assert.throws(() => blankImage(-1, 2), size("Width"));
+  assert.throws(() => blankImage(2, NaN), size("Height"));
+  assert.deepEqual(blankImage(0, 3), { data: new Uint8Array(0), height: 3, width: 0 });
+
+  const image = blankImage(4, 4);
+  image.data[(1 * 4 + 0) * 4 + 3] = 255;
+  const within = { height: 1, width: 4, x: 0, y: 0 };
+  const outside = error("Rect must lie inside the image");
+  assert.throws(() => opaqueRect({ ...within, x: 2 }, image), outside);
+  assert.throws(() => opaqueRect({ ...within, height: 5 }, image), outside);
+  assert.throws(() => opaqueRect({ ...within, x: -1 }, image), outside);
+  assert.throws(() => opaqueRect({ ...within, x: 0.5 }, image), error("x must be a safe integer"));
+  assert.throws(
+    () => opaqueRect(within, { ...image, width: 5 }),
+    error("Image data must hold width * height * 4 bytes"),
+  );
+  assert.equal(opaqueRect(within, image), undefined);
+  assert.deepEqual(opaqueRect({ ...within, height: 4 }, image), {
+    height: 1,
+    width: 1,
+    x: 0,
+    y: 1,
+  });
+
+  const from = { height: 2, width: 2, x: 0, y: 0 };
+  const at = { x: 1, y: 1 };
+  const source = raster.filledImage([7, 7, 7, 7], 4, 4);
+  for (const [options, message] of [
+    [{ at: { x: 0.5, y: 1 }, extrude: 0, from }, "x must be a safe integer"],
+    [{ at, extrude: 0.5, from }, "Extrude must be a nonnegative safe integer"],
+    [{ at, extrude: -1, from }, "Extrude must be a nonnegative safe integer"],
+    [
+      { at, bounds: from, extrude: 0, from: { ...from, width: 1.5 } },
+      "Width must be a nonnegative safe integer",
+    ],
+    [{ at, bounds: { ...from, y: 0.5 }, extrude: 0, from }, "y must be a safe integer"],
+  ]) {
+    const target = blankImage(4, 4);
+    assert.throws(() => blitExtruded(options, source, target), error(message));
+    assert.deepEqual(target, blankImage(4, 4));
+  }
+  assert.throws(
+    () => blitExtruded({ at, extrude: 0, from }, source, { ...blankImage(4, 4), height: 5 }),
+    error("Image data must hold width * height * 4 bytes"),
+  );
+  assert.throws(
+    () => blitExtruded({ at, extrude: 0, from }, { ...source, width: 5 }, blankImage(4, 4)),
+    error("Image data must hold width * height * 4 bytes"),
+  );
 });
 
 test("clone copies dimensions and bytes into a new buffer", () => {

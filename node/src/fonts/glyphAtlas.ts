@@ -188,9 +188,9 @@ function placedGlyphs(
       y: image ? y : 0,
       width: w,
       height: h,
-      xoffset: integer("xoffset", SAFE_MIN, SAFE_MAX, source.xoffset),
-      yoffset: integer("yoffset", SAFE_MIN, SAFE_MAX, source.yoffset),
-      xadvance: integer("xadvance", SAFE_MIN, SAFE_MAX, source.xadvance),
+      xoffset: integer(`Glyph ${char} xoffset`, SAFE_MIN, SAFE_MAX, source.xoffset),
+      yoffset: integer(`Glyph ${char} yoffset`, SAFE_MIN, SAFE_MAX, source.yoffset),
+      xadvance: integer(`Glyph ${char} xadvance`, SAFE_MIN, SAFE_MAX, source.xadvance),
     });
     /* eslint-enable sort-keys */
     if (image) {

@@ -7,24 +7,15 @@ if (!["lint", "test", "build"].includes(mode) || args.length) {
   throw new Error("Expected lint, test or build");
 }
 
-function allowed(path: string): boolean {
-  return !path.split(/[\\/]/).some(
-    (part) =>
-      // eslint-disable-next-line max-len
-      /^(?:\.git|\.agents|\.claude|\.codex|\.worktrees|\.private|\.ssh|\.aws|\.gnupg|node_modules|dist|\.npmrc|\.netrc|\.pypirc|\.git-credentials|credentials(?:\..*)?|AGENTS\.md|CLAUDE(?:\.local)?\.md|GEMINI\.md|\.dev\.vars(?:\..*)?|\.env(?:\..*)?)$/i.test(
-        part,
-      ) ||
-      /\.(?:env|pem|key|crt|cer|p12|pfx|kdbx|age|gpg)$/i.test(part) ||
-      /\.sops\./i.test(part),
-  );
-}
+// The stock helper has already left out Git metadata, ignored files and secrets.
+const AGENT_DIRECTORIES = new Set([".agents", ".claude", ".codex"]);
 
 // Each phase starts with a fresh source tree so its generated files cannot affect another phase.
 function copySource(destination: string, directory = ""): void {
   mkdirSync(join(destination, directory));
   for (const entry of readdirSync(join("/work", directory), { withFileTypes: true })) {
     const path = join(directory, entry.name);
-    if (!allowed(path)) {
+    if (AGENT_DIRECTORIES.has(entry.name.toLowerCase())) {
       continue;
     }
     if (entry.isDirectory()) {

@@ -1,3 +1,5 @@
+import { checkSize } from "./checks.js";
+
 export type Colour = string | null;
 export type Frame = Colour[][];
 /** The outline colour for a clear pixel beside colour, or null to leave it clear. */
@@ -15,7 +17,7 @@ function outline(
 ): Frame {
   const out = frame.map((row) => [...row]);
   if (!edge) {
-    throw new Error("Outline colour rule must be set");
+    throw new RangeError("Outline colour rule must be set");
   }
   const height = frame.length,
     width = frame[0].length;
@@ -105,6 +107,8 @@ export class Grid {
     h = 32,
     { edge = null }: { edge?: Edge | null } = {},
   ) {
+    checkSize(w, "Grid width");
+    checkSize(h, "Grid height");
     this.palette = palette;
     this.w = w;
     this.h = h;

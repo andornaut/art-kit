@@ -60,10 +60,17 @@ test("rejects invalid inputs and bounded packing overflow", () => {
   for (const [key, value] of [
     ["jj", glyph],
     ["\ud800", glyph],
-    ["j", { ...glyph, xadvance: 0.5 }],
     ["j", { ...glyph, image: { ...glyph.image, data: pixels.slice(1) } }],
   ]) {
     assert.throws(() => build(options, new Map([[key, value]])), RangeError);
+  }
+});
+test("a fractional glyph metric throws RangeError naming the glyph and the metric", () => {
+  for (const metric of ["xoffset", "yoffset", "xadvance"]) {
+    assert.throws(() => build(options, new Map([["j", { ...glyph, [metric]: 0.5 }]])), {
+      name: "RangeError",
+      message: `Glyph j ${metric} must be a safe integer`,
+    });
   }
 });
 test("rejects duplicate ordered kerning pairs even when their amounts differ", () => {

@@ -37,13 +37,15 @@ const families = new Map<string, { coverage: ReadonlySet<number>; family: string
 const MARGIN = 8;
 
 // The registered family and Unicode coverage of the font file at path, read once per real path.
+// Registering the bytes, not the path, keeps Skia from memory-mapping a file that may change.
 // label names the font in coverage errors.
 function registeredFace(label: string, path: string) {
   let face = families.get(path);
   if (!face) {
-    const coverage = coverageOf(label, readFileSync(path));
+    const bytes = readFileSync(path);
+    const coverage = coverageOf(label, bytes);
     face = { coverage, family: `art-kit-bitmap-${families.size}` };
-    FontLibrary.use(face.family, [path]);
+    FontLibrary.load(face.family, [bytes]);
     families.set(path, face);
   }
   return face;
@@ -87,7 +89,9 @@ function trimmedInk(
 function codePoint(char: string): number {
   // eslint-disable-next-line no-control-regex
   if ([...char].length !== 1 || /[\u0000-\u001f\u007f-\u009f\ud800-\udfff]/u.test(char)) {
-    throw new RangeError("Characters must be printable Unicode code points");
+    throw new RangeError(
+      `Character ${JSON.stringify(char)} must be one printable Unicode code point`,
+    );
   }
   return char.codePointAt(0)!;
 }
@@ -97,11 +101,10 @@ function codePoint(char: string): number {
  * nonzero alpha: those are white with coverage in alpha and every other pixel is (0,0,0,0).
  * Offsets are integers from the pen and the line's top (base rows above the baseline); advances
  * and kerning round Skia's measurements to the nearest integer. Synthesis and cross-glyph
- * ligature and contextual substitutions are disabled. Skia memory-maps a registered font file and
- * this module reads its coverage once per real path, so the file must not be truncated or rewritten
- * in place while the process runs. Every character must be mapped by the font's Unicode cmap, so
- * Skia never substitutes a system font: otherwise this throws RangeError listing each missing
- * character.
+ * ligature and contextual substitutions are disabled. A font file is read once per real path and
+ * registered from those bytes, so a file changed later in the process keeps the glyphs and coverage
+ * first read. Every character must be mapped by the font's Unicode cmap, so Skia never substitutes
+ * a system font: otherwise this throws RangeError listing each missing character.
  */
 export function rasteriseGlyphs(options: RasteriseOptions): RasterisedGlyphs {
   const size = integer("Font size", 1, 16384, options.size);

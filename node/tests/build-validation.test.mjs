@@ -124,6 +124,14 @@ test("full regeneration seals all outputs and clean validation and regeneration 
   assert.equal(await file("output/LICENSE.txt"), "licence");
 });
 
+test("regeneration reports how many sets it rebuilt", async (t) => {
+  const { run } = await fixture(t);
+  const report = /^Recorded art fingerprints for (.*)$/m;
+  assert.equal((await run("--regenerate-all", 0, allSets)).match(report)[1], "3 rebuilt sets");
+  await writeFile("inputs/caption.txt", "changed caption");
+  assert.equal((await run("--regenerate", 0, ["preview"])).match(report)[1], "1 rebuilt set");
+});
+
 test("a changed producer input selects its consumer and downstream sets deterministically", async (t) => {
   const { run, seal } = await fixture(t);
   const before = await seal();
@@ -288,15 +296,21 @@ test("existing outputs cannot be adopted without a valid receipt", async (t) => 
   const { run, seal } = await fixture(t);
   await seal();
   await rm(manifest);
-  await run("--validate", 1);
-  await run("--regenerate", 1);
+  const missing =
+    "Art declarations lack matching evidence; review and use --regenerate-all (fingerprints.json)";
+  assert.equal(await run("--validate", 1), missing);
+  assert.equal(await run("--regenerate", 1), missing);
   await assert.rejects(file(manifest), { code: "ENOENT" });
 
-  await writeFile(manifest, "{");
-  const corrupt = await receipt();
-  await run("--validate", 1);
-  await run("--regenerate", 1);
-  assert.deepEqual(await receipt(), corrupt);
+  const invalid = async (text) => {
+    await writeFile(manifest, text);
+    const corrupt = await receipt();
+    assert.equal(await run("--validate", 1), "Invalid art validation manifest: fingerprints.json");
+    await run("--regenerate", 1);
+    assert.deepEqual(await receipt(), corrupt);
+  };
+  await invalid("{");
+  await invalid("{}");
   await run("--regenerate-all", 0, allSets);
   await run("--validate", 0);
 });
@@ -404,7 +418,12 @@ test(
     const first = buildCommand(options, ["--regenerate"]);
     try {
       await Promise.race([entered.promise, first]);
-      assert.match(await run("--regenerate", 1), /already holds fingerprints\.json\.lock/);
+      assert.equal(
+        await run("--regenerate", 1),
+        "Art regeneration already holds fingerprints.json.lock; if no regeneration is running, " +
+          'follow "Interrupted regeneration" in the Art Kit build runner reference ' +
+          "(docs/reference/build-runner.md)",
+      );
     } finally {
       finish.resolve();
       assert.equal(await first, 0);
@@ -435,7 +454,10 @@ test("watched dependencies skip untouched consumers and rebuild when exports dif
   assert.deepEqual(plan.conditionalSets, ["atlas", "preview"]);
   await run("--validate", 1);
   assert.deepEqual(await receipt(), recorded);
-  await run("--regenerate", 0, ["tiles"]);
+  assert.match(
+    await run("--regenerate", 0, ["tiles"]),
+    /^Recorded art fingerprints for 1 rebuilt set$/m,
+  );
   assert.equal(await file("output/extra.txt"), "second");
   assert.equal((await stat("output/sheet.txt")).mtimeMs, stamped.getTime());
   await run("--validate", 0);

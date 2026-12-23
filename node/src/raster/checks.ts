@@ -47,6 +47,13 @@ export function checkPlane(plane: Plane): void {
   }
 }
 
+/** A rect that lies inside image. */
+export function checkInside(rect: Rect, image: RgbaImage): void {
+  if (!inside(rect, image)) {
+    throw new RangeError("Rect must lie inside the image");
+  }
+}
+
 function inside(rect: Rect, image: RgbaImage): boolean {
   return (
     rect.x >= 0 &&
@@ -65,6 +72,12 @@ export function checkBlit(
   source: RgbaImage,
   target: RgbaImage,
 ): void {
+  checkImage(source);
+  checkImage(target);
+  checkRect(from);
+  checkRect(bounds);
+  checkPoint(at);
+  checkSize(extrude, "Extrude");
   const written = {
     height: from.height + 2 * extrude,
     width: from.width + 2 * extrude,

@@ -18,6 +18,16 @@ test("grid truncates coordinates, resolves own palette keys and keeps Bresenham 
   g.p(0, 0, "toString");
   assert.equal(g.px[0][0], "toString");
 });
+test("grid sizes must be nonnegative safe integers", () => {
+  const size = (name) => ({
+    name: "RangeError",
+    message: `Grid ${name} must be a nonnegative safe integer`,
+  });
+  assert.throws(() => new Grid({}, 2.5, 2), size("width"));
+  assert.throws(() => new Grid({}, NaN, 2), size("width"));
+  assert.throws(() => new Grid({}, 2, -1), size("height"));
+  assert.deepEqual(new Grid({}, 0, 0).px, []);
+});
 test("outline uses original neighbours in top bottom left right priority and closes bottom", () => {
   const f = [
     [null, "a", null],
@@ -30,7 +40,10 @@ test("outline uses original neighbours in top bottom left right priority and clo
   assert.equal(out[1][1], "A");
   assert.equal(out[2][1], "D");
   assert.equal(f[1][1], null);
-  assert.throws(() => g.outlined(), /Outline colour rule must be set/);
+  assert.throws(() => g.outlined(), {
+    name: "RangeError",
+    message: "Outline colour rule must be set",
+  });
   // A null edge leaves the pixel clear.
   const skipped = g.outlined({ edge: (c) => (c === "a" ? null : c.toUpperCase()) });
   assert.equal(skipped[1][1], null);

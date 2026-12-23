@@ -23,7 +23,12 @@ export interface Bounds {
 type XY = readonly [x: number, y: number];
 
 function xy(points: readonly Point[]): XY[] {
-  return points.map(({ x, y }) => [x, y] as const);
+  return points.map(({ x, y }) => {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) {
+      throw new RangeError("Points must be finite");
+    }
+    return [x, y] as const;
+  });
 }
 
 type Box = readonly [x0: number, y0: number, x1: number, y1: number];
@@ -104,7 +109,7 @@ function drawPolygon(
   mask?: Uint8Array,
 ): void {
   if (points.length < 2) {
-    throw new TypeError("Coordinate list must contain at least 2 coordinates");
+    throw new RangeError("Coordinate list must contain at least 2 coordinates");
   }
   polygonPrimitive(
     image,
@@ -137,7 +142,7 @@ function drawLines(image: RgbaImage, points: readonly XY[], ink: Rgba, width: nu
 /** Pillow ImageDraw.point: one pixel per point. */
 export function point(fill: Rgba, points: readonly Point[], image: RgbaImage): void {
   checkRgba(fill);
-  for (const { x, y } of points) {
+  for (const [x, y] of xy(points)) {
     plot(image, Math.trunc(x), Math.trunc(y), fill);
   }
 }
@@ -203,6 +208,9 @@ export function arc(
   const box = boxOf(bounds);
   const fill = checkRgba(style.fill);
   const width = checkWidth(style.width ?? 1);
+  if (!Number.isFinite(start) || !Number.isFinite(end)) {
+    throw new RangeError("Angles must be finite");
+  }
   if (width !== 0) {
     arcPrimitive(image, ...corners(box), f32(start), f32(end), fill, width);
   }

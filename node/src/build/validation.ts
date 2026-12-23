@@ -240,6 +240,13 @@ async function regenerateConditional(
   return built.size;
 }
 
+const RECOVERY =
+  'if no regeneration is running, follow "Interrupted regeneration" in the Art Kit build ' +
+  "runner reference (docs/reference/build-runner.md)";
+
+const recordedLine = (count: number): string =>
+  `Recorded art fingerprints for ${count} rebuilt set${count === 1 ? "" : "s"}`;
+
 type ValidationMode = "--validate" | "--plan" | "--regenerate" | "--regenerate-all";
 
 export async function validateOrRegenerate(
@@ -263,7 +270,7 @@ export async function validateOrRegenerate(
   const lock = join(root, `${manifest}.lock`);
   await mkdir(lock).catch((error: NodeJS.ErrnoException) => {
     if (error.code === "EEXIST") {
-      throw new ArtValidationError(`Art regeneration already holds ${manifest}.lock`, {
+      throw new ArtValidationError(`Art regeneration already holds ${manifest}.lock; ${RECOVERY}`, {
         cause: error,
       });
     }
@@ -382,7 +389,7 @@ async function runValidation(
     const prior = await readReceipt(root, manifest);
     if (!prior || prior.contract !== config.contract) {
       throw new ArtValidationError(
-        "Art declarations lack matching evidence; review and use --regenerate-all",
+        `Art declarations lack matching evidence; review and use --regenerate-all (${manifest})`,
       );
     }
     recorded = prior;
@@ -438,7 +445,7 @@ async function runValidation(
       build,
       seal,
     );
-    log(`Recorded art fingerprints for ${count} rebuilt sets`);
+    log(recordedLine(count));
     return;
   }
 
@@ -452,5 +459,5 @@ async function runValidation(
     }
     await seal(built);
   });
-  log(`Recorded art fingerprints for ${built.size} rebuilt sets`);
+  log(recordedLine(built.size));
 }

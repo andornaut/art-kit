@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -138,8 +138,16 @@ test("rasterization rejects invalid input before rendering", () => {
   for (const size of [0, 1.5, 16385]) {
     assert.throws(() => rasteriseGlyphs({ ...options(), size }), RangeError);
   }
-  assert.throws(() => rasteriseGlyphs({ ...options(), characters: ["ab"] }), /Unicode/);
-  assert.throws(() => rasteriseGlyphs({ ...options(), characters: ["\ud800"] }), /Unicode/);
+  for (const [character, quoted] of [
+    ["ab", '"ab"'],
+    ["\ud800", '"\\ud800"'],
+    ["\n", '"\\n"'],
+  ]) {
+    assert.throws(() => rasteriseGlyphs({ ...options(), characters: ["A", character] }), {
+      name: "RangeError",
+      message: `Character ${quoted} must be one printable Unicode code point`,
+    });
+  }
   assert.throws(() => rasteriseGlyphs({ ...options(), path: "/missing-font.ttf" }), /ENOENT/);
 });
 
@@ -368,6 +376,16 @@ for (const weight of ["Regular", "Bold"]) {
 test("font coverage reads the variable Tiny5 fixture", () => {
   const path = `${fixtures}/tiny5/Tiny5.ttf`;
   assert.ok(fontCoverageOf(readFileSync(path)).size > 0);
+});
+
+test("a font file truncated after its first use still rasterises from the bytes first read", () => {
+  const path = join(scratch, "truncated.ttf");
+  writeFileSync(path, readFileSync(font()));
+  const request = (characters) => ({ ...options(), characters, path });
+  rasteriseGlyphs(request("A"));
+  truncateSync(path, 100);
+  const expected = rasteriseGlyphs({ ...options(), characters: "VTo" });
+  assert.deepEqual(rasteriseGlyphs(request("VTo")), expected);
 });
 
 // The two games' pipelines over rasteriseGlyphs reproduce their frozen outputs.
