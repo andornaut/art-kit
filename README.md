@@ -24,6 +24,7 @@ checking a download, pinning the dependency and the optional peers.
 ## Documentation
 
 - [Documentation index](docs/README.md)
+- [Decision summaries](docs/summaries/README.md): the decisions that hold now, with their reasons, by topic
 - [Asset declarations, selective rebuilds and validation](docs/reference/build-runner.md#committed-art-validation)
 - [API reference](docs/reference/api-reference.md)
 - [Development and releases](docs/guides/development.md)

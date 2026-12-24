@@ -12,3 +12,5 @@ computed state and external schemas are exempt.
 
 Reference: [Boundaries](../reference/api-reference.md#boundaries), [Runtime and checks](../guides/development.md#runtime-and-checks), [Version and licence](../reference/package.md#version-and-licence), [Released dependency](../guides/using-art-kit.md#released-dependency), [API entry points](../reference/api-entry-points.md),
 [container tooling](../../tests/container/README.md).
+
+Decisions: [Checks and packaging](../summaries/checks-and-packaging.md), [Public API](../summaries/public-api.md).

@@ -11,3 +11,5 @@ decoding), `gif` (exact palettes and binary alpha) and `ico` (PNG entries). Call
 fallback order, paths and metadata.
 
 Reference: [Encoders and atlases](../reference/api-reference.md#encoders-and-atlases).
+
+Decisions: [Encoders and sheets](../summaries/encoders-and-sheets.md).

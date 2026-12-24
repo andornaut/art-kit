@@ -4,6 +4,9 @@ Every user request is one file, `docs/work/<id>.md`, approved or not. It records
 (claims, blocks, receipts and acceptance) stays in the Coordination Kit store. These files follow the
 [Coordination Kit work-file reference](https://github.com/andornaut/coordination-kit/blob/main/docs/reference/work-files.md).
 
+The [summaries](../summaries/README.md) replace the oldest closed work files. Read them first. Where a
+summary and a remaining work file differ, the work file wins.
+
 ## Work-file format
 
 | Front matter | Content                                                                                                                 |
@@ -29,5 +32,5 @@ line or two each.
   conversation, only short approval references.
 - Backfilled items with no recorded approval are labelled `inferred`, when the release shows the
   approval, or `unrecorded`.
-- For the CI rules that apply to changes under `docs/`, see [Runtime and checks](../guides/development.md#runtime-and-checks) and [ak-0041](ak-0041.md).
+- For the CI rules that apply to changes under `docs/`, see [Runtime and checks](../guides/development.md#runtime-and-checks) and [ak-0041 (Checks and packaging)](../summaries/checks-and-packaging.md).
 - Design summaries and work files are not part of the release tarball.

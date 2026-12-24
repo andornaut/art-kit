@@ -13,3 +13,5 @@ spans and arc clipping (`ellipse.ts`). Both shape engines use the same half-away
 rounding helper in `rounding.ts`.
 
 Reference: [Pixel frames and images](../reference/api-reference.md#pixel-frames-and-images), [Development image comparison](../reference/api-reference.md#development-image-comparison), [implementation notes](implementation-comparison.md), [shared raster and colour proposal](history/shared-raster-colour-proposal.md), [consumer API recommendations](history/consumer-api-recommendations.md).
+
+Decisions: [Raster and drawing](../summaries/raster-and-drawing.md).

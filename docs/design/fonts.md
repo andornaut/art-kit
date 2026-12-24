@@ -10,3 +10,5 @@ uncovered characters and can rename the subset for a Reserved Font Name. Font fi
 policy and browser readiness stay with the games.
 
 Reference: [Fonts](../reference/api-reference.md#fonts), [Bitmap text](../reference/api-reference.md#bitmap-text), [WOFF2 fonts](../reference/api-reference.md#woff2-fonts), [implementation notes](implementation-comparison.md).
+
+Decisions: [Fonts and glyphs](../summaries/fonts-and-glyphs.md).

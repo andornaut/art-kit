@@ -13,6 +13,9 @@ This installs the root `package.json` tools and the pre-commit hook, which forma
 
 ## Runtime and checks
 
+The reasons behind these rules are in [Checks and packaging](../summaries/checks-and-packaging.md) and
+[Source structure and fixtures](../summaries/source-structure-and-fixtures.md).
+
 See the [package requirements](../reference/package.md#runtime-and-peers) for the supported Node
 version and peers. The checks, packaging and CI run the Node version in `.nvmrc`. The containers
 install their own dependencies with `npm ci`: the package's from `node/package-lock.json`, and
