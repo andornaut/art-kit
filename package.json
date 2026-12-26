@@ -6,6 +6,7 @@
   "scripts": {
     "format": "prettier --write .",
     "lint:markdown": "markdownlint-cli2",
+    "lint:node": "prettier --check .",
     "prepare": "husky",
     "verify": "make check"
   },
