@@ -17,7 +17,7 @@ summary and a remaining work file differ, the work file wins.
 | `approved`   | A short approval or request reference, such as `user, 2026-11-18`.                                                      |
 | `related`    | A list of related work IDs.                                                                                             |
 | `supersedes` | The ID of the item this one replaces; omitted otherwise.                                                                |
-| `crew`       | Optional. The owning crew, `art-kit`.                                                                                   |
+| `role`       | Optional. The owning role, `art-kit`.                                                                                   |
 
 The sections are Scope, Criteria, Decisions and Outcome, with Verification before Outcome when the
 item plans its checks. Decisions and Outcome state what was decided or delivered, and why, in a
