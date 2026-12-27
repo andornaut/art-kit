@@ -20,6 +20,7 @@ jobs:
   # Anything it cannot classify runs every job.
   changes:
     runs-on: ubuntu-latest
+    # A job that reaches its cap has hung rather than failed; the default cap is six hours.
     timeout-minutes: 5
     outputs:
       code: ${{ steps.classify.outputs.code }}
@@ -74,7 +75,7 @@ jobs:
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     # Provisioning, tests and packaging normally complete within fifteen minutes;
-    # a job still running at fifteen has hung rather than completed its bounded work.
+    # the cap bounds that work at fifteen minutes.
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7.0.1
