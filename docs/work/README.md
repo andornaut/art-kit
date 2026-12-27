@@ -4,8 +4,9 @@ Every user request is one file, `docs/work/<id>.md`, approved or not. It records
 (claims, blocks, receipts and acceptance) stays in the Coordination Kit store. These files follow the
 [Coordination Kit work-file reference](https://github.com/andornaut/coordination-kit/blob/main/docs/reference/work-files.md).
 
-The [summaries](../summaries/README.md) replace the oldest closed work files. Read them first. Where a
-summary and a remaining work file differ, the work file wins.
+The [summaries](../summaries/README.md) replace the oldest closed work files. Read them first. A work
+file that closed later wins over a summary, and one that is not closed is planned work. Whoever
+changes a rule updates its summary.
 
 ## Work-file format
 

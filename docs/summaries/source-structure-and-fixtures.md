@@ -1,7 +1,6 @@
 ---
 title: Source structure and fixtures
-read-when: You move or add a source module, change lint rules, or touch tests and their fixtures
-updated: 2026-12-24
+read-when: You move or add a source module, change lint rules, touch tests and their fixtures, or reorganize the docs
 ---
 
 ## Current state
@@ -24,11 +23,14 @@ output with frozen fixtures, described in the [fixture notes](../../node/tests/f
   inline `type` import, which can close a cycle that the cycle rule does not report (ak-0056).
 - Use only erasable TypeScript syntax: no enums, namespaces or parameter properties (ak-0055).
 - Only the `fonts` entry point needs Skia (ak-0015).
+- Inline a private type whose name adds nothing to its single use (ak-0086).
 
 ### Documentation
 
 - Only the index sits directly under `docs/`. Other pages go in a folder by purpose, and the root
-  README stays short (ak-0065, ak-0066).
+  README stays short (ak-0065, ak-0066) with an install that works as written (ak-0101).
+- Upgrade notes live in the GitHub release notes, not in the docs (ak-0105).
+- Keep no anchors, aliases or notes that serve only earlier versions or layouts (ak-0111).
 
 ### Fixtures
 
@@ -43,4 +45,4 @@ output with frozen fixtures, described in the [fixture notes](../../node/tests/f
 - The generators of the Pillow and packed-atlas references are not in the tree; tag `v0.13.0` holds
   them ([fixture notes](../../node/tests/fixtures/README.md)).
 - The suite was pruned to representative cases, so less common input combinations have reduced
-  coverage ([ak-0070](../work/ak-0070.md)).
+  coverage (ak-0070).

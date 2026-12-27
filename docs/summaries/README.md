@@ -1,5 +1,5 @@
 ---
-covers: ak-0001 to ak-0066
+covers: ak-0001 to ak-0121
 ---
 
 # Summaries
@@ -12,4 +12,4 @@ Each link says when to read it.
 - [Fonts and glyphs](fonts-and-glyphs.md): You change glyph rendering, BMFont atlases, bitmap text, font coverage or WOFF2 output
 - [Public API](public-api.md): You add, remove or rename an export, an option, an error message or a peer dependency
 - [Raster and drawing](raster-and-drawing.md): You change pixel frames, RGBA operations, shape drawing, smooth filters or colour conversion
-- [Source structure and fixtures](source-structure-and-fixtures.md): You move or add a source module, change lint rules, or touch tests and their fixtures
+- [Source structure and fixtures](source-structure-and-fixtures.md): You move or add a source module, change lint rules, touch tests and their fixtures, or reorganize the docs

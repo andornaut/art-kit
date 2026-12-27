@@ -1,7 +1,6 @@
 ---
 title: Public API
 read-when: You add, remove or rename an export, an option, an error message or a peer dependency
-updated: 2026-12-24
 ---
 
 ## Current state
@@ -15,7 +14,10 @@ reference](../reference/package.md) the peers and version rules.
 ## Decisions
 
 - Keep the public surface to what the games use, and drop exports, options and variants that no game
-  calls (ak-0011, ak-0023).
+  calls (ak-0011, ak-0023, ak-0087, ak-0088).
+- A Boolean that callers can omit defaults to false. Name the other state with a positive word, such
+  as `aliased`, or keep the name and have callers pass true (ak-0112, ak-0114, ak-0115,
+  [rule](../design/packaging.md)).
 - Keep absent categories absent rather than exporting empty ones. A `build/` path means asset
   development, diagnostics included, not platform portability ([entry
   points](../reference/api-entry-points.md)).
@@ -25,12 +27,14 @@ reference](../reference/package.md) the peers and version rules.
   [boundaries](../reference/api-reference.md#boundaries) list the exempt build runner and committed
   art messages. One `linearToSrgb` rounding error in [`colour`](../../node/src/raster/colour.ts)
   does not follow the form yet.
-- Pin peers exactly. `pngjs` and `@jsquash/webp` are required; `skia-canvas`, `wawoff2` and
+- Pin peers exactly. A consumer on another version of a peer has to force the install, so raise the
+  pin in a release (ak-0068). `pngjs` and `@jsquash/webp` are required; `skia-canvas`, `wawoff2` and
   `harfbuzzjs`, which only the font paths need, are optional
   ([peers](../reference/package.md#runtime-and-peers)). `woff2` loads `wawoff2` on the first encode,
   so importing it needs neither that peer nor Skia (ak-0032).
-- Leave thresholds, size budgets and visual acceptance to the callers: `compareRgba` reports only a
-  dimension mismatch or whether the bytes are equal (ak-0033, [ak-0088](../work/ak-0088.md)).
+- Leave thresholds, budgets and visual acceptance to the callers: `compareRgba` reports only a
+  dimension mismatch or whether the bytes are equal, RGB under clear alpha included (ak-0033,
+  ak-0088, ak-0094).
 
 ## Limits
 
