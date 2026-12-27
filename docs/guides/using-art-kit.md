@@ -2,7 +2,7 @@
 
 ## Try a released build
 
-Use Node 24.22.2 or newer. Choose a version from [GitHub Releases](https://github.com/andornaut/art-kit/releases)
+Use Node 26.15.1 or newer. Choose a version from [GitHub Releases](https://github.com/andornaut/art-kit/releases)
 and download its tarball, `SOURCE_COMMIT` and `SHA256SUMS` into an empty scratch directory, for
 example with `gh release download "v<version>" --repo andornaut/art-kit`. Replace the
 example version below with the selected version. The commands read the commit of its release tag

@@ -9,7 +9,7 @@ Use it to declare asset inputs and outputs, validate shipped assets, and rebuild
 
 ## Install
 
-Use Node 24.22.2 or newer. In your project, install the pinned release and its required peers.
+Use Node 26.15.1 or newer. In your project, install the pinned release and its required peers.
 
 ```sh
 version=1.1.0

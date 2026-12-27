@@ -38,8 +38,8 @@ has the commands, limits and release steps.
 ### Tool versions
 
 - `.nvmrc` is the one place that names the Node version of the checks, packaging and CI (ak-0105).
-  It may be newer than the package minimum, so that consumers on an older Node can still use the
-  package (ak-0075, ak-0085).
+  The package minimum is a separate pin in `node/package.json` and its lockfile
+  ([ak-0129](../work/ak-0129.md)).
 - Checks install the working tree's lockfiles and packing the committed one, with `npm ci`.
   The `devDependencies` of `node/package.json` repeat the optional peers at their exact pins, because `npm ci` does not
   install optional peers. The package check fails when an installed version differs from its pin
