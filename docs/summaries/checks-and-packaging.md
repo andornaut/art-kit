@@ -18,6 +18,8 @@ has the commands, limits and release steps.
 - Run checks through Make, because it runs them in containers. A Make target may delegate to npm
   scripts, as the format check does ([`format`](../../tests/container/format)).
 - Run every container as uid 19001 with a read-only root and at most four CPUs and 4 GiB of memory.
+  `make build` runs as the calling user instead, which owns the output, and refuses root
+  ([ak-0130](../work/ak-0130.md)).
   They drop all capabilities. Checks mount their copy of the source read-only, and packing streams
   the commit in and takes the results out through `docker cp`. Only `make build` mounts a writable
   host directory, for its output (ak-0001, ak-0045, [pack script](../../scripts/pack.mts),

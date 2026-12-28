@@ -15,6 +15,3 @@ for mode in $modes; do
     if [ "$mode" != test ]; then set --; fi
     node tests/container/check-node.mts "$mode" "$@"
 done
-if [ "$action" = build ] && [ -d /outputs ]; then
-    chmod -R a+rwX /outputs/dist
-fi
